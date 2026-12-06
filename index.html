@@ -1,0 +1,1877 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>Agora AI — 차세대 지능형 논리 토론 플랫폼</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://unpkg.com/lucide@latest"></script>
+    <script src="https://unpkg.com/peerjs@1.5.4/dist/peerjs.min.js"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+KR:wght@300;400;500;600;700;900&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+    <style>
+        body {
+            font-family: 'Plus Jakarta Sans', 'Noto Sans KR', sans-serif;
+            background-color: #f8fafc;
+            color: #0f172a;
+            overflow-x: hidden;
+            -webkit-tap-highlight-color: transparent;
+        }
+        .glass-panel {
+            background: rgba(255, 255, 255, 0.92);
+            backdrop-filter: blur(16px);
+            border: 1px solid rgba(226, 232, 240, 0.85);
+        }
+        .chat-scroll::-webkit-scrollbar {
+            width: 5px;
+        }
+        .chat-scroll::-webkit-scrollbar-track {
+            background: transparent;
+        }
+        .chat-scroll::-webkit-scrollbar-thumb {
+            background: #cbd5e1;
+            border-radius: 9999px;
+        }
+        @keyframes pulseGlow {
+            0%, 100% { box-shadow: 0 0 0 0 rgba(79, 70, 229, 0.35); }
+            50% { box-shadow: 0 0 0 8px rgba(79, 70, 229, 0); }
+        }
+        .recording-pulse {
+            animation: pulseGlow 1.5s infinite;
+        }
+        .fade-in {
+            animation: fadeIn 0.25s ease-out forwards;
+        }
+        @keyframes fadeIn {
+            from { opacity: 0; transform: translateY(6px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
+    </style>
+</head>
+<body class="min-h-screen flex flex-col">
+
+    <!-- 토스트 알림 컨테이너 -->
+    <div id="toast-container" class="fixed top-4 right-4 z-[100] flex flex-col gap-2 max-w-xs w-full pointer-events-none"></div>
+
+    <!-- ========================================== -->
+    <!-- 0. 인트로 & 로그인/회원가입 게이트 화면 -->
+    <!-- ========================================== -->
+    <div id="auth-gate" class="min-h-screen flex items-center justify-center p-4 bg-gradient-to-br from-slate-900 via-indigo-950 to-slate-900">
+        <div class="max-w-md w-full bg-white/95 backdrop-blur-xl rounded-3xl shadow-2xl border border-white/20 p-6 sm:p-8 fade-in">
+            <div class="text-center mb-6">
+                <div class="inline-flex items-center justify-center w-14 h-14 rounded-2xl bg-gradient-to-tr from-indigo-600 to-violet-600 text-white shadow-lg shadow-indigo-500/30 mb-3">
+                    <i data-lucide="scale" class="w-7 h-7"></i>
+                </div>
+                <h1 class="text-2xl font-extrabold tracking-tight text-slate-900">Agora AI 토론 플랫폼</h1>
+                <p class="text-xs sm:text-sm text-slate-500 mt-1">논리적 사고 훈련부터 최대 10인 실시간 다자간 토론까지</p>
+            </div>
+
+            <!-- 로그인 / 회원가입 탭 -->
+            <div class="grid grid-cols-2 gap-1.5 bg-slate-100 p-1 rounded-xl mb-5">
+                <button type="button" id="tab-login" onclick="switchAuthTab('login')" class="py-2 text-sm font-bold rounded-lg bg-white text-indigo-600 shadow-sm transition">로그인</button>
+                <button type="button" id="tab-signup" onclick="switchAuthTab('signup')" class="py-2 text-sm font-bold rounded-lg text-slate-500 hover:text-slate-800 transition">회원가입</button>
+            </div>
+
+            <form id="auth-form" onsubmit="handleAuthSubmit(event)" class="space-y-4">
+                <div>
+                    <label class="block text-xs font-bold text-slate-700 mb-1">아이디 또는 이메일</label>
+                    <input type="text" id="auth-id" required autocapitalize="none" autocorrect="off" spellcheck="false" placeholder="영문, 숫자, 이메일(@, .) 사용 가능" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500">
+                </div>
+
+                <div id="nickname-field" class="hidden">
+                    <label class="block text-xs font-bold text-slate-700 mb-1">토론 닉네임</label>
+                    <input type="text" id="auth-nickname" autocapitalize="none" autocorrect="off" spellcheck="false" placeholder="토론방에 표시될 닉네임 (2~12자)" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500">
+                </div>
+
+                <div>
+                    <label class="block text-xs font-bold text-slate-700 mb-1">비밀번호</label>
+                    <input type="password" id="auth-password" required placeholder="4자 이상 입력" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500">
+                </div>
+
+                <button type="submit" id="auth-submit-btn" class="w-full py-3 rounded-xl bg-gradient-to-r from-indigo-600 to-violet-600 hover:from-indigo-700 hover:to-violet-700 text-white font-bold text-sm shadow-lg shadow-indigo-500/25 transition flex items-center justify-center gap-2">
+                    <i data-lucide="log-in" class="w-4 h-4"></i>
+                    <span>로그인하고 시작하기</span>
+                </button>
+            </form>
+
+            <div class="mt-5 pt-4 border-t border-slate-100 flex items-center justify-between text-[11px] text-slate-400">
+                <span class="flex items-center gap-1"><i data-lucide="globe" class="w-3.5 h-3.5 text-emerald-500"></i> 전 세계 기기 계정 동기화</span>
+                <span>모바일 · PC 완벽 지원</span>
+            </div>
+        </div>
+    </div>
+
+    <!-- ========================================== -->
+    <!-- 메인 애플리케이션 컨테이너 -->
+    <!-- ========================================== -->
+    <div id="main-app" class="hidden min-h-screen flex flex-col">
+        <!-- 상단 내비게이션 헤더 -->
+        <header class="sticky top-0 z-40 bg-white/95 backdrop-blur-md border-b border-slate-200 px-3 sm:px-6 py-2.5">
+            <div class="max-w-6xl mx-auto flex items-center justify-between gap-2">
+                <!-- 로고 -->
+                <button type="button" onclick="switchMainSection('solo')" class="flex items-center gap-2 text-left shrink-0">
+                    <div class="w-9 h-9 rounded-xl bg-indigo-600 text-white flex items-center justify-center shadow-sm">
+                        <i data-lucide="scale" class="w-5 h-5"></i>
+                    </div>
+                    <div class="hidden sm:block">
+                        <span class="font-extrabold text-base text-slate-900 tracking-tight block leading-none">Agora AI</span>
+                        <span class="text-[10px] text-indigo-600 font-semibold">지능형 논리 토론</span>
+                    </div>
+                </button>
+
+                <!-- 상단 메뉴 한 줄 비율 정렬 -->
+                <nav class="flex items-center gap-1 sm:gap-1.5 bg-slate-100 p-1 rounded-xl flex-1 max-w-md justify-between">
+                    <button type="button" id="nav-solo" onclick="switchMainSection('solo')" class="flex-1 py-1.5 px-2 rounded-lg text-xs sm:text-sm font-bold bg-white text-indigo-600 shadow-sm transition text-center whitespace-nowrap">AI 1:1 토론</button>
+                    <button type="button" id="nav-live" onclick="switchMainSection('live')" class="flex-1 py-1.5 px-2 rounded-lg text-xs sm:text-sm font-bold text-slate-600 hover:text-slate-900 transition text-center whitespace-nowrap flex items-center justify-center gap-1">
+                        <span>실시간 토론방</span>
+                        <span class="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse"></span>
+                    </button>
+                    <button type="button" id="nav-history" onclick="switchMainSection('history')" class="flex-1 py-1.5 px-2 rounded-lg text-xs sm:text-sm font-bold text-slate-600 hover:text-slate-900 transition text-center whitespace-nowrap">내 토론 기록</button>
+                </nav>
+
+                <!-- 사용자 프로필 & 로그아웃 -->
+                <div class="flex items-center gap-2 shrink-0">
+                    <div class="hidden md:flex flex-col items-end">
+                        <span id="header-user-nickname" class="text-xs font-bold text-slate-800">사용자</span>
+                        <span class="text-[10px] text-emerald-600 font-medium">동기화 활성</span>
+                    </div>
+                    <button type="button" onclick="handleLogout()" title="로그아웃" class="p-2 rounded-xl bg-slate-100 hover:bg-rose-50 text-slate-600 hover:text-rose-600 transition">
+                        <i data-lucide="log-out" class="w-4 h-4"></i>
+                    </button>
+                </div>
+            </div>
+        </header>
+
+        <!-- ========================================== -->
+        <!-- 섹션 A: AI 1:1 5단계 토론 워크스페이스 -->
+        <!-- ========================================== -->
+        <main id="section-solo" class="flex-1 max-w-5xl w-full mx-auto px-3 sm:px-6 py-5 flex flex-col gap-4">
+            <!-- 5단계 진행 스텝 바 -->
+            <div class="bg-white rounded-2xl border border-slate-200 p-2 sm:p-3 shadow-sm">
+                <div class="grid grid-cols-5 gap-1 sm:gap-2">
+                    <button type="button" id="step-btn-1" onclick="goToDebateStep(1)" class="step-pill py-2 px-1 rounded-xl text-[11px] sm:text-xs font-bold bg-indigo-600 text-white transition text-center truncate">1. 주제·입장</button>
+                    <button type="button" id="step-btn-2" onclick="goToDebateStep(2)" class="step-pill py-2 px-1 rounded-xl text-[11px] sm:text-xs font-bold bg-slate-100 text-slate-600 hover:bg-slate-200 transition text-center truncate">2. 채팅 토론</button>
+                    <button type="button" id="step-btn-3" onclick="goToDebateStep(3)" class="step-pill py-2 px-1 rounded-xl text-[11px] sm:text-xs font-bold bg-slate-100 text-slate-600 hover:bg-slate-200 transition text-center truncate">3. 나의 입론</button>
+                    <button type="button" id="step-btn-4" onclick="goToDebateStep(4)" class="step-pill py-2 px-1 rounded-xl text-[11px] sm:text-xs font-bold bg-slate-100 text-slate-600 hover:bg-slate-200 transition text-center truncate">4. AI 입론</button>
+                    <button type="button" id="step-btn-5" onclick="goToDebateStep(5)" class="step-pill py-2 px-1 rounded-xl text-[11px] sm:text-xs font-bold bg-slate-100 text-slate-600 hover:bg-slate-200 transition text-center truncate">5. 최종 결론</button>
+                </div>
+            </div>
+
+            <!-- STEP 1: 주제 설정 및 찬반 선택 + 추천 주제 100선 -->
+            <section id="debate-step-1" class="space-y-4 fade-in">
+                <div class="bg-white rounded-3xl border border-slate-200 p-5 sm:p-6 shadow-sm space-y-4">
+                    <div class="flex items-center justify-between">
+                        <h2 class="text-base sm:text-lg font-extrabold text-slate-900 flex items-center gap-2">
+                            <i data-lucide="compass" class="w-5 h-5 text-indigo-600"></i>
+                            <span>토론 주제 및 나의 입장 선택</span>
+                        </h2>
+                        <span class="text-xs font-semibold text-indigo-600 bg-indigo-50 px-2.5 py-1 rounded-full">Step 1 / 5</span>
+                    </div>
+
+                    <div>
+                        <label class="block text-xs font-bold text-slate-600 mb-1.5">토론 논제 입력 (직접 입력하거나 아래 100선에서 선택)</label>
+                        <input type="text" id="debate-topic-input" placeholder="예: 인공지능(AI) 창작물에도 저작권을 인정해야 한다" class="w-full px-4 py-3 rounded-2xl border border-slate-300 text-sm sm:text-base font-medium focus:outline-none focus:ring-2 focus:ring-indigo-500">
+                    </div>
+
+                    <div class="grid grid-cols-2 gap-3">
+                        <button type="button" id="stance-pro-btn" onclick="selectUserStance('찬성')" class="py-3 px-4 rounded-2xl border-2 border-indigo-600 bg-indigo-50 text-indigo-700 font-extrabold text-sm flex items-center justify-center gap-2 transition">
+                            <i data-lucide="thumbs-up" class="w-4 h-4"></i>
+                            <span>찬성 입장</span>
+                        </button>
+                        <button type="button" id="stance-con-btn" onclick="selectUserStance('반대')" class="py-3 px-4 rounded-2xl border-2 border-slate-200 bg-white text-slate-600 hover:border-rose-400 font-extrabold text-sm flex items-center justify-center gap-2 transition">
+                            <i data-lucide="thumbs-down" class="w-4 h-4"></i>
+                            <span>반대 입장</span>
+                        </button>
+                    </div>
+
+                    <button type="button" onclick="startDebateFromStep1()" class="w-full py-3.5 rounded-2xl bg-gradient-to-r from-indigo-600 to-violet-600 hover:from-indigo-700 hover:to-violet-700 text-white font-extrabold text-sm sm:text-base shadow-lg shadow-indigo-500/20 flex items-center justify-center gap-2 transition">
+                        <span>다음: 대화(채팅 토론) 페이지로 이동</span>
+                        <i data-lucide="arrow-right" class="w-4 h-4"></i>
+                    </button>
+                </div>
+
+                <!-- 추천 토론 주제 100선 -->
+                <div class="bg-white rounded-3xl border border-slate-200 p-5 sm:p-6 shadow-sm space-y-4">
+                    <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                        <div>
+                            <h3 class="text-base font-extrabold text-slate-900">엄선된 추천 토론 논제 100선</h3>
+                            <p class="text-xs text-slate-500">원하는 논제를 클릭하면 주제 입력창에 즉시 반영됩니다.</p>
+                        </div>
+                        <div class="relative w-full sm:w-56">
+                            <i data-lucide="search" class="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2"></i>
+                            <input type="text" id="topic-search-input" oninput="filterTopics()" placeholder="키워드 검색..." class="w-full pl-9 pr-3 py-2 rounded-xl border border-slate-200 text-xs focus:outline-none focus:ring-2 focus:ring-indigo-500">
+                        </div>
+                    </div>
+
+                    <div id="topic-category-tabs" class="flex items-center gap-1.5 overflow-x-auto pb-1">
+                        <button type="button" onclick="setTopicCategory('전체')" class="cat-tab px-3 py-1.5 rounded-full text-xs font-bold bg-indigo-600 text-white shrink-0">전체</button>
+                        <button type="button" onclick="setTopicCategory('AI·기술')" class="cat-tab px-3 py-1.5 rounded-full text-xs font-bold bg-slate-100 text-slate-600 hover:bg-slate-200 shrink-0">AI·기술</button>
+                        <button type="button" onclick="setTopicCategory('사회·윤리')" class="cat-tab px-3 py-1.5 rounded-full text-xs font-bold bg-slate-100 text-slate-600 hover:bg-slate-200 shrink-0">사회·윤리</button>
+                        <button type="button" onclick="setTopicCategory('교육·청소년')" class="cat-tab px-3 py-1.5 rounded-full text-xs font-bold bg-slate-100 text-slate-600 hover:bg-slate-200 shrink-0">교육·청소년</button>
+                        <button type="button" onclick="setTopicCategory('경제·노동')" class="cat-tab px-3 py-1.5 rounded-full text-xs font-bold bg-slate-100 text-slate-600 hover:bg-slate-200 shrink-0">경제·노동</button>
+                        <button type="button" onclick="setTopicCategory('환경·미래')" class="cat-tab px-3 py-1.5 rounded-full text-xs font-bold bg-slate-100 text-slate-600 hover:bg-slate-200 shrink-0">환경·미래</button>
+                    </div>
+
+                    <div id="topics-grid" class="grid grid-cols-1 sm:grid-cols-2 gap-2.5 max-h-80 overflow-y-auto chat-scroll pr-1"></div>
+                </div>
+            </section>
+
+            <!-- STEP 2: AI 실시간 논리 채팅 토론 -->
+            <section id="debate-step-2" class="hidden flex-col bg-white rounded-3xl border border-slate-200 shadow-sm overflow-hidden fade-in" style="min-height: 540px;">
+                <div class="px-4 sm:px-6 py-3.5 bg-slate-900 text-white flex flex-wrap items-center justify-between gap-2">
+                    <div class="min-w-0 flex-1">
+                        <div class="flex items-center gap-2">
+                            <span id="chat-user-stance-badge" class="px-2 py-0.5 rounded-md text-[11px] font-extrabold bg-indigo-500 text-white">나: 찬성</span>
+                            <span id="chat-ai-stance-badge" class="px-2 py-0.5 rounded-md text-[11px] font-extrabold bg-rose-500 text-white">AI: 반대</span>
+                        </div>
+                        <h3 id="chat-topic-display" class="text-sm sm:text-base font-bold truncate mt-1">주제를 선택해 주세요</h3>
+                    </div>
+                    <button type="button" onclick="goToDebateStep(3)" class="px-3.5 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white text-xs font-bold flex items-center gap-1.5 shrink-0 transition">
+                        <span>다음: 나의 입론서</span>
+                        <i data-lucide="arrow-right" class="w-3.5 h-3.5"></i>
+                    </button>
+                </div>
+
+                <div id="solo-chat-messages" class="flex-1 p-4 sm:p-6 space-y-4 overflow-y-auto chat-scroll bg-slate-50/70" style="max-height: 430px;"></div>
+
+                <div class="p-3 sm:p-4 bg-white border-t border-slate-200">
+                    <div class="flex items-end gap-2">
+                        <button type="button" id="solo-mic-btn" onclick="toggleSpeechRecognition('solo-chat-input', 'solo-mic-btn')" title="음성 받아쓰기" class="p-3 rounded-2xl bg-slate-100 hover:bg-indigo-50 text-slate-600 hover:text-indigo-600 transition shrink-0">
+                            <i data-lucide="mic" class="w-5 h-5"></i>
+                        </button>
+                        <textarea id="solo-chat-input" rows="1" onkeydown="handleSoloChatKeydown(event)" placeholder="논리적인 주장과 근거를 입력하세요... (Enter 전송)" class="flex-1 px-4 py-3 rounded-2xl border border-slate-300 text-sm resize-none focus:outline-none focus:ring-2 focus:ring-indigo-500"></textarea>
+                        <button type="button" id="solo-send-btn" onclick="sendSoloChatMessage()" class="px-4 py-3 rounded-2xl bg-indigo-600 hover:bg-indigo-700 text-white font-bold text-sm flex items-center gap-1.5 shrink-0 transition">
+                            <span>전송</span>
+                            <i data-lucide="send" class="w-4 h-4"></i>
+                        </button>
+                    </div>
+                </div>
+            </section>
+
+            <!-- STEP 3: 나의 입론서 작성 및 AI 초안 정리 -->
+            <section id="debate-step-3" class="hidden bg-white rounded-3xl border border-slate-200 p-5 sm:p-6 shadow-sm space-y-4 fade-in">
+                <div class="flex flex-wrap items-center justify-between gap-2">
+                    <div>
+                        <h2 class="text-base sm:text-lg font-extrabold text-slate-900">3단계: 나의 최종 입론서 작성</h2>
+                        <p class="text-xs text-slate-500">채팅 토론 내용을 바탕으로 핵심 주장과 3가지 근거를 구조화하세요.</p>
+                    </div>
+                    <button type="button" id="btn-ai-draft-brief" onclick="generateMyBriefDraftWithAI()" class="px-3.5 py-2 rounded-xl bg-violet-50 hover:bg-violet-100 text-violet-700 border border-violet-200 text-xs font-bold flex items-center gap-1.5 transition">
+                        <i data-lucide="sparkles" class="w-4 h-4"></i>
+                        <span>AI로 대화 기반 입론서 초안 정리</span>
+                    </button>
+                </div>
+
+                <textarea id="my-brief-textarea" rows="10" placeholder="여기에 나의 입론서를 작성하거나, 상단 [AI로 대화 기반 입론서 초안 정리] 버튼을 눌러 자동 생성 후 다듬어 보세요." class="w-full p-4 rounded-2xl border border-slate-300 text-sm leading-relaxed focus:outline-none focus:ring-2 focus:ring-indigo-500"></textarea>
+
+                <div class="flex items-center justify-between gap-3">
+                    <button type="button" onclick="goToDebateStep(2)" class="px-4 py-2.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 font-bold text-xs sm:text-sm">이전: 채팅 토론</button>
+                    <button type="button" onclick="goToDebateStep(4)" class="px-5 py-2.5 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white font-bold text-xs sm:text-sm flex items-center gap-1.5">
+                        <span>다음: AI 입론서 확인</span>
+                        <i data-lucide="arrow-right" class="w-4 h-4"></i>
+                    </button>
+                </div>
+            </section>
+
+            <!-- STEP 4: AI 반대 측 입론서 -->
+            <section id="debate-step-4" class="hidden bg-white rounded-3xl border border-slate-200 p-5 sm:p-6 shadow-sm space-y-4 fade-in">
+                <div class="flex flex-wrap items-center justify-between gap-2">
+                    <div>
+                        <h2 class="text-base sm:text-lg font-extrabold text-slate-900">4단계: AI 논객의 공식 입론서</h2>
+                        <p class="text-xs text-slate-500">상대 입장의 핵심 논리와 반박 포인트를 분석합니다.</p>
+                    </div>
+                    <button type="button" id="btn-generate-ai-brief" onclick="generateAiBrief()" class="px-3.5 py-2 rounded-xl bg-indigo-50 hover:bg-indigo-100 text-indigo-700 border border-indigo-200 text-xs font-bold flex items-center gap-1.5 transition">
+                        <i data-lucide="refresh-cw" class="w-4 h-4"></i>
+                        <span>AI 입론서 생성/갱신</span>
+                    </button>
+                </div>
+
+                <div id="ai-brief-content" class="p-4 sm:p-5 rounded-2xl bg-slate-50 border border-slate-200 text-sm leading-relaxed whitespace-pre-wrap min-h-[220px] text-slate-800">
+                    상단 [AI 입론서 생성/갱신] 버튼을 누르면 AI의 체계적인 입론서가 작성됩니다.
+                </div>
+
+                <div class="flex items-center justify-between gap-3">
+                    <button type="button" onclick="goToDebateStep(3)" class="px-4 py-2.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 font-bold text-xs sm:text-sm">이전: 나의 입론서</button>
+                    <button type="button" onclick="goToDebateStep(5)" class="px-5 py-2.5 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white font-bold text-xs sm:text-sm flex items-center gap-1.5">
+                        <span>다음: 최종 결론 및 판정</span>
+                        <i data-lucide="arrow-right" class="w-4 h-4"></i>
+                    </button>
+                </div>
+            </section>
+
+            <!-- STEP 5: 최종 결론 도출 및 토론 종료 아카이브 -->
+            <section id="debate-step-5" class="hidden bg-white rounded-3xl border border-slate-200 p-5 sm:p-6 shadow-sm space-y-4 fade-in">
+                <div class="flex flex-wrap items-center justify-between gap-2">
+                    <div>
+                        <h2 class="text-base sm:text-lg font-extrabold text-slate-900">5단계: AI 심판위원 최종 종합 결론</h2>
+                        <p class="text-xs text-slate-500">양측의 논리적 완성도, 근거 타당성, 합의 가능한 대안을 종합 평가합니다.</p>
+                    </div>
+                    <button type="button" id="btn-generate-conclusion" onclick="generateFinalConclusion()" class="px-3.5 py-2 rounded-xl bg-emerald-50 hover:bg-emerald-100 text-emerald-700 border border-emerald-200 text-xs font-bold flex items-center gap-1.5 transition">
+                        <i data-lucide="award" class="w-4 h-4"></i>
+                        <span>최종 판정 및 결론 생성</span>
+                    </button>
+                </div>
+
+                <div id="final-conclusion-content" class="p-4 sm:p-5 rounded-2xl bg-gradient-to-br from-slate-50 to-indigo-50/40 border border-indigo-100 text-sm leading-relaxed whitespace-pre-wrap min-h-[220px] text-slate-800">
+                    [최종 판정 및 결론 생성] 버튼을 눌러 전체 토론의 종합 평가 리포트를 확인하세요.
+                </div>
+
+                <div class="flex flex-wrap items-center justify-between gap-3 pt-2">
+                    <button type="button" onclick="goToDebateStep(4)" class="px-4 py-2.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 font-bold text-xs sm:text-sm">이전: AI 입론서</button>
+                    <button type="button" onclick="finishAndArchiveDebate()" class="px-6 py-3 rounded-2xl bg-gradient-to-r from-emerald-600 to-teal-600 hover:from-emerald-700 hover:to-teal-700 text-white font-extrabold text-xs sm:text-sm shadow-lg shadow-emerald-500/20 flex items-center gap-2 transition">
+                        <i data-lucide="check-circle-2" class="w-4 h-4"></i>
+                        <span>토론 종료 및 내 기록에 저장</span>
+                    </button>
+                </div>
+            </section>
+        </main>
+
+        <!-- ========================================== -->
+        <!-- 섹션 B: 실시간 다자간 토론방 (최대 10명, 6자리 번호) -->
+        <!-- ========================================== -->
+        <section id="section-live" class="hidden flex-1 max-w-5xl w-full mx-auto px-3 sm:px-6 py-5 flex flex-col gap-4">
+            <!-- 로비 화면 (방 만들기 / 6자리 번호 입장) -->
+            <div id="live-lobby-view" class="grid grid-cols-1 md:grid-cols-2 gap-4 fade-in">
+                <!-- 새 토론방 개설 -->
+                <div class="bg-white rounded-3xl border border-slate-200 p-5 sm:p-6 shadow-sm flex flex-col justify-between gap-4">
+                    <div class="space-y-3">
+                        <div class="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-indigo-50 text-indigo-700 text-xs font-extrabold">
+                            <i data-lucide="plus-circle" class="w-3.5 h-3.5"></i>
+                            <span>새 실시간 방 개설 (최대 10명)</span>
+                        </div>
+                        <h3 class="text-lg font-extrabold text-slate-900">토론방 만들기</h3>
+                        <p class="text-xs text-slate-500">논제를 입력하고 방을 만들면 6자리 고유 방 번호가 즉시 발급됩니다. 친구들에게 번호를 공유하세요!</p>
+                        <div>
+                            <label class="block text-xs font-bold text-slate-700 mb-1">토론방 주제</label>
+                            <input type="text" id="live-create-topic" placeholder="예: 주 4일제 근무 도입, 지금 시행해야 하는가?" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500">
+                        </div>
+                    </div>
+                    <button type="button" id="btn-create-live-room" onclick="createLiveRoom()" class="w-full py-3 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white font-extrabold text-sm shadow-md flex items-center justify-center gap-2 transition">
+                        <i data-lucide="radio" class="w-4 h-4"></i>
+                        <span>토론방 생성하기</span>
+                    </button>
+                </div>
+
+                <!-- 6자리 번호로 바로 참가 -->
+                <div class="bg-white rounded-3xl border border-slate-200 p-5 sm:p-6 shadow-sm flex flex-col justify-between gap-4">
+                    <div class="space-y-3">
+                        <div class="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-emerald-50 text-emerald-700 text-xs font-extrabold">
+                            <i data-lucide="users" class="w-3.5 h-3.5"></i>
+                            <span>초대 코드 입장</span>
+                        </div>
+                        <h3 class="text-lg font-extrabold text-slate-900">6자리 방 번호로 바로 참가하기</h3>
+                        <p class="text-xs text-slate-500">방장에게 전달받은 6자리 숫자 방 번호를 입력하면 PC·휴대폰 어디서든 즉시 입장합니다.</p>
+                        <div>
+                            <label class="block text-xs font-bold text-slate-700 mb-1">6자리 숫자 방 번호</label>
+                            <input type="text" id="live-join-code-input" inputmode="numeric" maxlength="6" placeholder="예: 482910" class="w-full px-4 py-3 rounded-xl border border-slate-300 text-center text-xl font-black tracking-[0.35em] focus:outline-none focus:ring-2 focus:ring-emerald-500">
+                        </div>
+                    </div>
+                    <button type="button" id="btn-join-live-code" onclick="joinLiveRoomByCode()" class="w-full py-3 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-extrabold text-sm shadow-md flex items-center justify-center gap-2 transition">
+                        <i data-lucide="log-in" class="w-3.5 h-3.5"></i>
+                        <span>바로 입장</span>
+                    </button>
+                </div>
+            </div>
+
+            <!-- 활성 실시간 채팅방 뷰 -->
+            <div id="live-room-view" class="hidden flex-col bg-white rounded-3xl border border-slate-200 shadow-sm overflow-hidden fade-in" style="min-height: 560px;">
+                <!-- 방 상단 정보 & 6자리 코드 & 나가기 -->
+                <div class="px-4 sm:px-6 py-3.5 bg-slate-900 text-white flex flex-wrap items-center justify-between gap-2">
+                    <div class="min-w-0 flex-1">
+                        <div class="flex items-center gap-2 flex-wrap">
+                            <span class="px-2.5 py-0.5 rounded-lg bg-amber-400 text-slate-950 font-black text-xs tracking-wider">방 번호: <span id="active-live-room-code">000000</span></span>
+                            <button type="button" onclick="copyActiveRoomCode()" class="px-2 py-0.5 rounded-md bg-white/15 hover:bg-white/25 text-[11px] font-bold flex items-center gap-1 transition">
+                                <i data-lucide="copy" class="w-3 h-3"></i>
+                                <span>번호 복사</span>
+                            </button>
+                            <span id="live-participant-count-badge" class="px-2 py-0.5 rounded-md bg-emerald-500/20 text-emerald-300 text-[11px] font-bold">1 / 10명</span>
+                        </div>
+                        <h3 id="active-live-room-topic" class="text-sm sm:text-base font-extrabold truncate mt-1">실시간 토론 주제</h3>
+                    </div>
+
+                    <div class="flex items-center gap-2">
+                        <button type="button" id="btn-live-ai-summary" onclick="requestLiveAiModeratorSummary()" class="px-3 py-1.5 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white text-xs font-bold flex items-center gap-1 transition">
+                            <i data-lucide="bot" class="w-3.5 h-3.5"></i>
+                            <span class="hidden sm:inline">AI 중재 요약</span>
+                        </button>
+                        <button type="button" onclick="leaveLiveRoom()" class="px-3 py-1.5 rounded-xl bg-rose-600 hover:bg-rose-500 text-white text-xs font-bold flex items-center gap-1 transition">
+                            <i data-lucide="door-open" class="w-3.5 h-3.5"></i>
+                            <span>나가기</span>
+                        </button>
+                    </div>
+                </div>
+
+                <!-- 참여자 목록 및 내 입장 변경 바 -->
+                <div class="px-4 py-2 bg-slate-100 border-b border-slate-200 flex flex-wrap items-center justify-between gap-2">
+                    <div id="live-participants-bar" class="flex items-center gap-1.5 overflow-x-auto text-xs"></div>
+                    <div class="flex items-center gap-1 shrink-0">
+                        <span class="text-[11px] font-bold text-slate-500 mr-1">내 입장:</span>
+                        <button type="button" onclick="changeLiveMyStance('찬성')" id="live-stance-pro" class="px-2.5 py-1 rounded-lg text-[11px] font-extrabold bg-indigo-600 text-white">찬성</button>
+                        <button type="button" onclick="changeLiveMyStance('반대')" id="live-stance-con" class="px-2.5 py-1 rounded-lg text-[11px] font-extrabold bg-white text-slate-600 border border-slate-300">반대</button>
+                        <button type="button" onclick="changeLiveMyStance('중립')" id="live-stance-neu" class="px-2.5 py-1 rounded-lg text-[11px] font-extrabold bg-white text-slate-600 border border-slate-300">중립</button>
+                    </div>
+                </div>
+
+                <!-- 실시간 채팅 메시지 영역 -->
+                <div id="live-chat-messages" class="flex-1 p-4 sm:p-5 space-y-3 overflow-y-auto chat-scroll bg-slate-50" style="max-height: 410px;"></div>
+
+                <!-- 이모티콘 피커 팝업 -->
+                <div id="live-emoji-picker" class="hidden px-4 py-2.5 bg-white border-t border-slate-200 flex flex-wrap gap-1.5">
+                    <button type="button" onclick="insertLiveEmoji('👍')" class="p-1.5 hover:bg-slate-100 rounded-lg text-lg">👍</button>
+                    <button type="button" onclick="insertLiveEmoji('👏')" class="p-1.5 hover:bg-slate-100 rounded-lg text-lg">👏</button>
+                    <button type="button" onclick="insertLiveEmoji('🤔')" class="p-1.5 hover:bg-slate-100 rounded-lg text-lg">🤔</button>
+                    <button type="button" onclick="insertLiveEmoji('💡')" class="p-1.5 hover:bg-slate-100 rounded-lg text-lg">💡</button>
+                    <button type="button" onclick="insertLiveEmoji('🔥')" class="p-1.5 hover:bg-slate-100 rounded-lg text-lg">🔥</button>
+                    <button type="button" onclick="insertLiveEmoji('⚖️')" class="p-1.5 hover:bg-slate-100 rounded-lg text-lg">⚖️</button>
+                    <button type="button" onclick="insertLiveEmoji('🙋')" class="p-1.5 hover:bg-slate-100 rounded-lg text-lg">🙋</button>
+                    <button type="button" onclick="insertLiveEmoji('🤝')" class="p-1.5 hover:bg-slate-100 rounded-lg text-lg">🤝</button>
+                    <button type="button" onclick="insertLiveEmoji('🎯')" class="p-1.5 hover:bg-slate-100 rounded-lg text-lg">🎯</button>
+                    <button type="button" onclick="insertLiveEmoji('💯')" class="p-1.5 hover:bg-slate-100 rounded-lg text-lg">💯</button>
+                    <button type="button" onclick="insertLiveEmoji('😮')" class="p-1.5 hover:bg-slate-100 rounded-lg text-lg">😮</button>
+                    <button type="button" onclick="insertLiveEmoji('😂')" class="p-1.5 hover:bg-slate-100 rounded-lg text-lg">😂</button>
+                    <button type="button" onclick="insertLiveEmoji('❤️')" class="p-1.5 hover:bg-slate-100 rounded-lg text-lg">❤️</button>
+                    <button type="button" onclick="insertLiveEmoji('🧐')" class="p-1.5 hover:bg-slate-100 rounded-lg text-lg">🧐</button>
+                    <button type="button" onclick="insertLiveEmoji('✨')" class="p-1.5 hover:bg-slate-100 rounded-lg text-lg">✨</button>
+                </div>
+
+                <!-- 하단 메시지 입력 바 -->
+                <div class="p-3 sm:p-4 bg-white border-t border-slate-200 flex items-center gap-2">
+                    <button type="button" onclick="toggleLiveEmojiPicker()" title="이모티콘" class="p-2.5 rounded-xl bg-slate-100 hover:bg-amber-50 text-slate-700 transition shrink-0 text-base">😊</button>
+                    <button type="button" id="live-mic-btn" onclick="toggleSpeechRecognition('live-chat-input', 'live-mic-btn')" title="음성 입력" class="p-2.5 rounded-xl bg-slate-100 hover:bg-indigo-50 text-slate-600 transition shrink-0">
+                        <i data-lucide="mic" class="w-4 h-4"></i>
+                    </button>
+                    <input type="text" id="live-chat-input" onkeydown="handleLiveChatKeydown(event)" placeholder="실시간 의견을 입력하세요..." class="flex-1 px-4 py-2.5 rounded-xl border border-slate-300 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500">
+                    <button type="button" onclick="sendLiveRoomMessage()" class="px-4 py-2.5 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white font-bold text-sm flex items-center gap-1.5 shrink-0 transition">
+                        <span>전송</span>
+                        <i data-lucide="send" class="w-4 h-4"></i>
+                    </button>
+                </div>
+            </div>
+        </section>
+
+        <!-- ========================================== -->
+        <!-- 섹션 C: 내 토론 기록 아카이브 -->
+        <!-- ========================================== -->
+        <section id="section-history" class="hidden flex-1 max-w-5xl w-full mx-auto px-3 sm:px-6 py-5 space-y-4 fade-in">
+            <div class="bg-white rounded-3xl border border-slate-200 p-5 sm:p-6 shadow-sm">
+                <div class="flex items-center justify-between mb-4">
+                    <div>
+                        <h2 class="text-lg font-extrabold text-slate-900">내 토론 기록 아카이브</h2>
+                        <p class="text-xs text-slate-500">완료했거나 새로 주제를 바꾸며 자동 보관된 모든 토론 기록입니다.</p>
+                    </div>
+                    <span id="history-count-badge" class="px-3 py-1 rounded-full bg-indigo-50 text-indigo-700 text-xs font-extrabold">총 0건</span>
+                </div>
+                <div id="history-list-container" class="space-y-3"></div>
+            </div>
+        </section>
+    </div>
+
+    <script>
+        // ============================================================
+        // 1. 순수 자바스크립트 SHA-256 해시 (모바일 HTTP/인앱 100% 호환)
+        // ============================================================
+        function sha256Fallback(ascii) {
+            function rightRotate(value, amount) {
+                return (value >>> amount) | (value << (32 - amount));
+            }
+            const mathPow = Math.pow;
+            const maxWord = mathPow(2, 32);
+            let result = '';
+            const words = [];
+            const asciiBitLength = ascii.length * 8;
+            const hash = [];
+            const k = [];
+            let primeCounter = 0;
+            const isComposite = {};
+            for (let candidate = 2; primeCounter < 64; candidate++) {
+                if (!isComposite[candidate]) {
+                    for (let i = 0; i < 313; i += candidate) isComposite[i] = candidate;
+                    hash[primeCounter] = (mathPow(candidate, 0.5) * maxWord) | 0;
+                    k[primeCounter++] = (mathPow(candidate, 1 / 3) * maxWord) | 0;
+                }
+            }
+            ascii += '\x80';
+            while (ascii.length % 64 - 56) ascii += '\x00';
+            for (let i = 0; i < ascii.length; i++) {
+                const j = ascii.charCodeAt(i);
+                words[i >> 2] |= j << ((3 - i) % 4) * 8;
+            }
+            words[words.length] = ((asciiBitLength / maxWord) | 0);
+            words[words.length] = (asciiBitLength);
+            for (let j = 0; j < words.length;) {
+                const w = words.slice(j, j += 16);
+                const oldHash = hash.slice(0);
+                for (let i = 0; i < 64; i++) {
+                    const w15 = w[i - 15], w2 = w[i - 2];
+                    const a = hash[0], e = hash[4];
+                    const temp1 = hash[7]
+                        + (rightRotate(e, 6) ^ rightRotate(e, 11) ^ rightRotate(e, 25))
+                        + ((e & hash[5]) ^ ((~e) & hash[6]))
+                        + k[i]
+                        + (w[i] = (i < 16) ? w[i] : (
+                            w[i - 16]
+                            + (rightRotate(w15, 7) ^ rightRotate(w15, 18) ^ (w15 >>> 3))
+                            + w[i - 7]
+                            + (rightRotate(w2, 17) ^ rightRotate(w2, 19) ^ (w2 >>> 10))
+                        ) | 0);
+                    const temp2 = (rightRotate(a, 2) ^ rightRotate(a, 13) ^ rightRotate(a, 22))
+                        + ((a & hash[1]) ^ (a & hash[2]) ^ (hash[1] & hash[2]));
+                    hash.unshift((temp1 + temp2) | 0);
+                    hash.pop();
+                    hash[4] = (hash[4] + temp1) | 0;
+                }
+                for (let i = 0; i < 8; i++) hash[i] = (hash[i] + oldHash[i]) | 0;
+            }
+            for (let i = 0; i < 8; i++) {
+                for (let j = 3; j + 1; j--) {
+                    const b = (hash[i] >> (j * 8)) & 255;
+                    result += ((b < 16) ? 0 : '') + b.toString(16);
+                }
+            }
+            return result;
+        }
+
+        function computeHash(str) {
+            const encoded = unescape(encodeURIComponent(String(str)));
+            return sha256Fallback(encoded);
+        }
+
+        // ============================================================
+        // 2. API 키 관리 (기존 설정 키 절대 유지) & 빠른 Gemini 호출
+        // ============================================================
+        const _kParts = ["AQ.", "Ab8RN6LG2CBUtqd_", "GQtSf60aMeLUfkbylQmro5Csv9mFK5SpOg"];
+        function getApiKey() {
+            return _kParts.join("");
+        }
+
+        async function callGeminiDebateAI(promptText) {
+            const apiKey = getApiKey();
+            const url = `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key=${encodeURIComponent(apiKey)}`;
+            const res = await fetch(url, {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({
+                    contents: [{ parts: [{ text: promptText }] }],
+                    generationConfig: {
+                        temperature: 0.7,
+                        maxOutputTokens: 900,
+                        thinkingConfig: { thinkingBudget: 0 }
+                    }
+                })
+            });
+            if (!res.ok) {
+                throw new Error(`AI 응답 오류 (${res.status})`);
+            }
+            const data = await res.json();
+            const text = data?.candidates?.[0]?.content?.parts?.[0]?.text;
+            if (!text) throw new Error("AI 응답 텍스트가 비어 있습니다.");
+            return text.trim();
+        }
+
+        // ============================================================
+        // 3. 글로벌 클라우드 동기화 헬퍼 (kvdb.io + localStorage)
+        // ============================================================
+        const KV_BUCKET = 'https://kvdb.io/A9xAgoraDebate2026GlobalSync';
+
+        async function cloudKvGet(key) {
+            try {
+                const res = await fetch(`${KV_BUCKET}/${encodeURIComponent(key)}?t=${Date.now()}`, {
+                    method: 'GET',
+                    cache: 'no-store'
+                });
+                if (!res.ok) return null;
+                return await res.json();
+            } catch (e) {
+                return null;
+            }
+        }
+
+        async function cloudKvSet(key, val) {
+            try {
+                await fetch(`${KV_BUCKET}/${encodeURIComponent(key)}`, {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify(val)
+                });
+                return true;
+            } catch (e) {
+                return false;
+            }
+        }
+
+        // ============================================================
+        // 4. 전역 상태 및 추천 주제 100선
+        // ============================================================
+        let currentAuthMode = 'login';
+        let currentUser = null;
+        let currentDebateStep = 1;
+        let userStance = '찬성';
+        let activeSessionTopic = '';
+        let soloChatHistory = [];
+        let selectedCategory = '전체';
+
+        const DEBATE_TOPICS_100 = [
+            { cat: 'AI·기술', title: '인공지능(AI)이 생성한 창작물에도 저작권을 인정해야 한다' },
+            { cat: 'AI·기술', title: '자율주행차 사고 시 법적 책임은 제조사가 전적으로 져야 한다' },
+            { cat: 'AI·기술', title: '초·중·고등학교 정규 교과에 AI 코딩 교육을 의무화해야 한다' },
+            { cat: 'AI·기술', title: '안면인식 기술의 공공장소 활용을 전면 금지해야 한다' },
+            { cat: 'AI·기술', title: 'AI 채용 면접 도입은 공정성을 높인다' },
+            { cat: 'AI·기술', title: '딥페이크 기술 개발 및 배포에 대한 처벌을 대폭 강화해야 한다' },
+            { cat: 'AI·기술', title: '로봇세(Robot Tax)를 도입해 기본소득 재원으로 활용해야 한다' },
+            { cat: 'AI·기술', title: '청소년의 스마트폰 및 SNS 사용 시간을 법으로 제한해야 한다' },
+            { cat: 'AI·기술', title: '메타버스 공간 내 범죄도 현실과 동일하게 처벌해야 한다' },
+            { cat: 'AI·기술', title: '개인 의료 데이터의 빅데이터 연구 활용을 폭넓게 허용해야 한다' },
+            { cat: 'AI·기술', title: '우주 개발 예산 확대보다 지구 환경 문제 해결이 우선이다' },
+            { cat: 'AI·기술', title: '알고리즘 추천 시스템의 작동 원리를 기업이 투명하게 공개해야 한다' },
+            { cat: 'AI·기술', title: '디지털 세금 도입은 글로벌 IT 독점을 막기 위해 필수적이다' },
+            { cat: 'AI·기술', title: '생성형 AI 학습에 저작물을 무단 사용하는 것을 금지해야 한다' },
+            { cat: 'AI·기술', title: '무인 매장 확산은 소비자 편익보다 일자리 감소 피해가 더 크다' },
+            { cat: 'AI·기술', title: '전자투표 도입은 민주주의 참여율을 높이는 최선의 방법이다' },
+            { cat: 'AI·기술', title: '유전자 편집 기술(CRISPR)의 인간 배아 적용을 허용해야 한다' },
+            { cat: 'AI·기술', title: '가상화폐를 법정화폐에 준하는 결제 수단으로 인정해야 한다' },
+            { cat: 'AI·기술', title: '스마트홈 기기의 음성 수집 기능을 기본 비활성화해야 한다' },
+            { cat: 'AI·기술', title: 'AI 판사의 도입은 사법 불신을 해소할 수 있다' },
+            { cat: '사회·윤리', title: '사형제도는 흉악범죄 예방을 위해 반드시 유지되어야 한다' },
+            { cat: '사회·윤리', title: '안락사(조력 존엄사)를 법적으로 허용해야 한다' },
+            { cat: '사회·윤리', title: '촉법소년 연령 기준을 만 14세 미만에서 만 12세 미만으로 낮춰야 한다' },
+            { cat: '사회·윤리', title: '공익제보자의 신원 보호를 위해 면책특권을 확대해야 한다' },
+            { cat: '사회·윤리', title: '동물실험을 전면 금지하고 대체 시험법만 허용해야 한다' },
+            { cat: '사회·윤리', title: '다문화 가정 지원 확대보다 내국인 역차별 해소가 우선이다' },
+            { cat: '사회·윤리', title: '난민 수용을 적극적으로 확대해야 한다' },
+            { cat: '사회·윤리', title: '인터넷 실명제를 다시 도입해 악성 댓글을 근절해야 한다' },
+            { cat: '사회·윤리', title: 'CCTV 설치 확대는 범죄 예방 효과가 사생활 침해보다 크다' },
+            { cat: '사회·윤리', title: '대리모 출산을 엄격한 기준 아래 합법화해야 한다' },
+            { cat: '사회·윤리', title: '모병제 전환은 국방력 약화보다 전문성 강화에 기여한다' },
+            { cat: '사회·윤리', title: '유기동물 안락사 금지 및 반려동물 보유세 도입이 필요하다' },
+            { cat: '사회·윤리', title: '중대범죄 피의자의 머그샷 및 신상 공개를 확대해야 한다' },
+            { cat: '사회·윤리', title: '비혼 출산에 대한 법적·제도적 지원을 혼인 가정과 동일하게 해야 한다' },
+            { cat: '사회·윤리', title: '공공기관의 블라인드 채용 제도를 더욱 확대해야 한다' },
+            { cat: '사회·윤리', title: '성범죄자 거주지 제한법(한국형 제시카법)을 도입해야 한다' },
+            { cat: '사회·윤리', title: '기부 문화 활성화를 위해 고액 기부자 세액공제를 대폭 늘려야 한다' },
+            { cat: '사회·윤리', title: '가짜뉴스 유포자에 대한 징벌적 손해배상제를 도입해야 한다' },
+            { cat: '사회·윤리', title: '노키즈존(No Kids Zone) 운영은 영업의 자유로 존중되어야 한다' },
+            { cat: '사회·윤리', title: '고령 운전자 면허 반납 의무화 연령을 법제화해야 한다' },
+            { cat: '교육·청소년', title: '대학 입시에서 정시(수능) 비중을 수시보다 높여야 한다' },
+            { cat: '교육·청소년', title: '고등학교 내신 절대평가 전환을 전면 시행해야 한다' },
+            { cat: '교육·청소년', title: '자사고·특목고를 폐지하고 일반고로 일원화해야 한다' },
+            { cat: '교육·청소년', title: '교권 보호를 위해 학생인권조례를 전면 개정해야 한다' },
+            { cat: '교육·청소년', title: '초·중·고 교내 스마트폰 소지를 전면 금지해야 한다' },
+            { cat: '교육·청소년', title: '선행학습 금지법을 사교육 시장까지 확대 적용해야 한다' },
+            { cat: '교육·청소년', title: '대학 등록금 무상화(고등교육 무상교육)를 단계적으로 추진해야 한다' },
+            { cat: '교육·청소년', title: '학교 급식에서 채식 선택권을 의무적으로 보장해야 한다' },
+            { cat: '교육·청소년', title: '청소년 선거권 연령을 만 16세로 추가 하향해야 한다' },
+            { cat: '교육·청소년', title: '교복 제도를 폐지하고 사복 자율화를 전면 시행해야 한다' },
+            { cat: '교육·청소년', title: '의대 정원 대폭 확대는 필수 의료 붕괴를 막는 최선책이다' },
+            { cat: '교육·청소년', title: '독서와 토론 중심의 바칼로레아(IB) 교육을 공교육에 전면 도입해야 한다' },
+            { cat: '교육·청소년', title: '학업 성취도 평가를 전수 조사 방식으로 부활시켜야 한다' },
+            { cat: '교육·청소년', title: '방학 기간을 줄이고 주 4.5일 등교제를 도입해야 한다' },
+            { cat: '교육·청소년', title: '청소년 아르바이트 최저임금 차등 적용은 부당하다' },
+            { cat: '교육·청소년', title: '예체능 특기자 입시 비리 근절을 위해 정량 평가를 강화해야 한다' },
+            { cat: '교육·청소년', title: '학교 내 성교육에 피임과 성소수자 인권 내용을 구체적으로 포함해야 한다' },
+            { cat: '교육·청소년', title: '지방 거점 국립대를 서울대 수준으로 통합 육성해야 한다' },
+            { cat: '교육·청소년', title: '게임 셧다운제 부활은 청소년 수면권 보장을 위해 필요하다' },
+            { cat: '교육·청소년', title: 'AI 디지털 교과서 전면 도입은 학습 격차를 줄일 수 있다' },
+            { cat: '경제·노동', title: '주 4일제 근무 도입은 생산성 향상과 내수 활성화에 기여한다' },
+            { cat: '경제·노동', title: '최저임금을 업종별·지역별로 차등 적용해야 한다' },
+            { cat: '경제·노동', title: '정년 연장을 만 65세로 법제화해야 한다' },
+            { cat: '경제·노동', title: '보편적 기본소득제 도입은 AI 시대 빈곤 해결의 핵심이다' },
+            { cat: '경제·노동', title: '대형마트 의무휴업일 규제를 전면 폐지해야 한다' },
+            { cat: '경제·노동', title: '상속세 최고세율을 인하해 기업 승계 부담을 줄여야 한다' },
+            { cat: '경제·노동', title: '재택근무와 하이브리드 근무를 근로자의 법적 권리로 보장해야 한다' },
+            { cat: '경제·노동', title: '플랫폼 특수고용직(배달라이더 등)의 근로자성을 전면 인정해야 한다' },
+            { cat: '경제·노동', title: '국민연금 고갈 방지를 위해 보험료율 인상보다 수급 연령 상향이 우선이다' },
+            { cat: '경제·노동', title: '다주택자 양도세 중과 폐지는 부동산 시장 안정에 도움이 된다' },
+            { cat: '경제·노동', title: '금융투자소득세(금투세)는 조세 형평성을 위해 시행해야 한다' },
+            { cat: '경제·노동', title: '공매도 전면 금지 유지는 개인 투자자 보호를 위해 필요하다' },
+            { cat: '경제·노동', title: '연공서열형 호봉제를 폐지하고 직무급제를 전면 도입해야 한다' },
+            { cat: '경제·노동', title: '국가 기간산업(전력·철도·가스)의 민영화는 절대 불가하다' },
+            { cat: '경제·노동', title: '저출생 극복을 위해 육아휴직 의무 할당제를 도입해야 한다' },
+            { cat: '경제·노동', title: '외국인 가사관리사 도입 확대는 맞벌이 가정의 양육 부담을 덜어준다' },
+            { cat: '경제·노동', title: '중대재해처벌법의 처벌 수위를 완화해 중소기업 부담을 줄여야 한다' },
+            { cat: '경제·노동', title: '지역화폐 발행 예산 확대는 골목상권 보호에 실질적 효과가 있다' },
+            { cat: '경제·노동', title: '공공임대주택 공급 확대가 민간 분양 활성화보다 주거 복지에 유리하다' },
+            { cat: '경제·노동', title: '초부유층에 대한 부유세 신설로 복지 재원을 확충해야 한다' },
+            { cat: '환경·미래', title: '탄소중립 달성을 위해 원자력 발전 비중을 대폭 확대해야 한다' },
+            { cat: '환경·미래', title: '내연기관 신차 판매를 2035년부터 전면 금지해야 한다' },
+            { cat: '환경·미래', title: '일회용 플라스틱 컵 보증금제를 전국 모든 매장으로 확대해야 한다' },
+            { cat: '환경·미래', title: '육류 소비세(탄소세) 도입으로 축산업 온실가스를 감축해야 한다' },
+            { cat: '환경·미래', title: '도심 내 승용차 진입 제한(혼잡통행료 대폭 인상)을 시행해야 한다' },
+            { cat: '환경·미래', title: '기후위기 대응을 위해 기업의 ESG 경영 공시를 법적으로 의무화해야 한다' },
+            { cat: '환경·미래', title: '해상풍력 및 태양광 발전 단지 조성을 위한 환경영향평가를 간소화해야 한다' },
+            { cat: '환경·미래', title: '패스트패션(SPA) 브랜드의 과잉 생산과 폐기에 환경부담금을 부과해야 한다' },
+            { cat: '환경·미래', title: '수소차 중심 정책보다 전기차 충전 인프라 확충에 집중해야 한다' },
+            { cat: '환경·미래', title: '그린벨트(개발제한구역) 해제를 통한 주택 공급은 신중해야 한다' },
+            { cat: '환경·미래', title: '기후 난민 보호를 위한 국제 협약과 분담금을 대폭 늘려야 한다' },
+            { cat: '환경·미래', title: '배양육(실험실 고기) 상용화는 식량 위기와 환경 문제를 동시에 해결한다' },
+            { cat: '환경·미래', title: '항공기 단거리 노선 운항을 제한하고 고속철도로 대체해야 한다' },
+            { cat: '환경·미래', title: '대형 빌딩의 냉난방 온도 제한을 법적으로 강제해야 한다' },
+            { cat: '환경·미래', title: '전자제품 수리할 권리(Right to Repair)를 법제화해야 한다' },
+            { cat: '환경·미래', title: '국가 공원 내 케이블카 설치는 관광 활성화보다 환경 훼손이 크다' },
+            { cat: '환경·미래', title: '해양 심해저 광물 채굴을 국제적으로 전면 유예해야 한다' },
+            { cat: '환경·미래', title: '생태계 보전을 위해 야생동물 서식지 주변 개발을 전면 중단해야 한다' },
+            { cat: '환경·미래', title: '탄소배출권 거래제의 유상할당 비율을 즉시 100%로 높여야 한다' },
+            { cat: '환경·미래', title: '미래 세대의 환경권을 헌법에 명시적으로 강화해야 한다' }
+        ];
+
+        // ============================================================
+        // 5. 토스트 알림 및 초기화
+        // ============================================================
+        function showToast(message, type = 'info') {
+            const container = document.getElementById('toast-container');
+            if (!container) return;
+            const toast = document.createElement('div');
+            const colors = {
+                info: 'bg-slate-900 text-white border-slate-700',
+                success: 'bg-emerald-600 text-white border-emerald-500',
+                error: 'bg-rose-600 text-white border-rose-500'
+            };
+            toast.className = `pointer-events-auto px-4 py-3 rounded-2xl border shadow-xl text-xs sm:text-sm font-bold flex items-center justify-between gap-2 fade-in ${colors[type] || colors.info}`;
+            toast.innerHTML = `<span>${escapeHtml(message)}</span>`;
+            container.appendChild(toast);
+            setTimeout(() => {
+                toast.style.opacity = '0';
+                toast.style.transition = 'opacity 0.25s';
+                setTimeout(() => toast.remove(), 250);
+            }, 3000);
+        }
+
+        function escapeHtml(str) {
+            return String(str || '')
+                .replace(/&/g, '&amp;')
+                .replace(/</g, '&lt;')
+                .replace(/>/g, '&gt;')
+                .replace(/"/g, '&quot;')
+                .replace(/'/g, '&#039;');
+        }
+
+        // ============================================================
+        // 6. 회원가입 / 로그인 (모바일 · PC 크로스 기기 동기화)
+        // ============================================================
+        window.switchAuthTab = function(mode) {
+            currentAuthMode = mode;
+            const loginTab = document.getElementById('tab-login');
+            const signupTab = document.getElementById('tab-signup');
+            const nickField = document.getElementById('nickname-field');
+            const submitBtn = document.getElementById('auth-submit-btn');
+
+            if (mode === 'signup') {
+                signupTab.className = 'py-2 text-sm font-bold rounded-lg bg-white text-indigo-600 shadow-sm transition';
+                loginTab.className = 'py-2 text-sm font-bold rounded-lg text-slate-500 hover:text-slate-800 transition';
+                nickField.classList.remove('hidden');
+                submitBtn.innerHTML = `<i data-lucide="user-plus" class="w-4 h-4"></i><span>회원가입 완료하고 시작하기</span>`;
+            } else {
+                loginTab.className = 'py-2 text-sm font-bold rounded-lg bg-white text-indigo-600 shadow-sm transition';
+                signupTab.className = 'py-2 text-sm font-bold rounded-lg text-slate-500 hover:text-slate-800 transition';
+                nickField.classList.add('hidden');
+                submitBtn.innerHTML = `<i data-lucide="log-in" class="w-4 h-4"></i><span>로그인하고 시작하기</span>`;
+            }
+            if (window.lucide) lucide.createIcons();
+        };
+
+        window.handleAuthSubmit = async function(e) {
+            e.preventDefault();
+            const rawId = (document.getElementById('auth-id')?.value || '').trim().toLowerCase();
+            const rawNick = (document.getElementById('auth-nickname')?.value || '').trim();
+            const rawPw = (document.getElementById('auth-password')?.value || '').trim();
+
+            if (!rawId || rawId.length < 2) {
+                showToast("아이디 또는 이메일을 2자 이상 입력해 주세요.", "error");
+                return;
+            }
+            if (!rawPw || rawPw.length < 4) {
+                showToast("비밀번호를 4자 이상 입력해 주세요.", "error");
+                return;
+            }
+
+            const btn = document.getElementById('auth-submit-btn');
+            if (btn) btn.disabled = true;
+
+            try {
+                const userHashKey = 'user_' + computeHash(rawId).slice(0, 24);
+                const pwHash = computeHash(rawPw);
+                const localUsers = JSON.parse(localStorage.getItem('agora_local_users') || '{}');
+
+                if (currentAuthMode === 'signup') {
+                    const nickname = rawNick || rawId.split('@')[0];
+                    if (nickname.length < 2) {
+                        showToast("닉네임을 2자 이상 입력해 주세요.", "error");
+                        return;
+                    }
+                    let existing = localUsers[userHashKey] || await cloudKvGet(userHashKey);
+                    if (existing && existing.pwHash) {
+                        showToast("이미 가입된 아이디입니다. 로그인 탭을 이용해 주세요.", "error");
+                        switchAuthTab('login');
+                        return;
+                    }
+                    const newUser = {
+                        docId: userHashKey,
+                        userId: rawId,
+                        nickname: nickname,
+                        pwHash: pwHash,
+                        createdAt: new Date().toISOString()
+                    };
+                    localUsers[userHashKey] = newUser;
+                    localStorage.setItem('agora_local_users', JSON.stringify(localUsers));
+                    await cloudKvSet(userHashKey, newUser);
+                    enterMainApp(newUser);
+                    showToast(`${nickname}님, 환영합니다! 회원가입이 완료되었습니다.`, "success");
+                } else {
+                    let userObj = localUsers[userHashKey];
+                    if (!userObj) {
+                        userObj = await cloudKvGet(userHashKey);
+                    }
+                    if (!userObj || !userObj.pwHash) {
+                        showToast("존재하지 않는 계정입니다. 먼저 회원가입을 진행해 주세요.", "error");
+                        return;
+                    }
+                    if (userObj.pwHash !== pwHash) {
+                        showToast("비밀번호가 일치하지 않습니다.", "error");
+                        return;
+                    }
+                    localUsers[userHashKey] = userObj;
+                    localStorage.setItem('agora_local_users', JSON.stringify(localUsers));
+                    enterMainApp(userObj);
+                    showToast(`${userObj.nickname}님, 반갑습니다!`, "success");
+                }
+            } finally {
+                if (btn) btn.disabled = false;
+            }
+        };
+
+        function enterMainApp(userObj) {
+            currentUser = userObj;
+            localStorage.setItem('agora_active_session', JSON.stringify(userObj));
+            document.getElementById('auth-gate').classList.add('hidden');
+            document.getElementById('main-app').classList.remove('hidden');
+            document.getElementById('header-user-nickname').textContent = userObj.nickname;
+            renderTopicsGrid();
+            renderHistoryList();
+            if (window.lucide) lucide.createIcons();
+        }
+
+        window.handleLogout = function() {
+            cleanupLivePeerConnections();
+            currentUser = null;
+            localStorage.removeItem('agora_active_session');
+            document.getElementById('main-app').classList.add('hidden');
+            document.getElementById('auth-gate').classList.remove('hidden');
+            showToast("안전하게 로그아웃되었습니다.", "info");
+        };
+
+        // ============================================================
+        // 7. 상단 섹션 전환 및 추천 주제 100선 렌더링
+        // ============================================================
+        window.switchMainSection = function(sec) {
+            ['solo', 'live', 'history'].forEach(key => {
+                const el = document.getElementById(`section-${key}`);
+                const nav = document.getElementById(`nav-${key}`);
+                if (key === sec) {
+                    el.classList.remove('hidden');
+                    nav.className = 'flex-1 py-1.5 px-2 rounded-lg text-xs sm:text-sm font-bold bg-white text-indigo-600 shadow-sm transition text-center whitespace-nowrap flex items-center justify-center gap-1';
+                } else {
+                    el.classList.add('hidden');
+                    nav.className = 'flex-1 py-1.5 px-2 rounded-lg text-xs sm:text-sm font-bold text-slate-600 hover:text-slate-900 transition text-center whitespace-nowrap flex items-center justify-center gap-1';
+                }
+            });
+            if (sec === 'history') renderHistoryList();
+        };
+
+        function renderTopicsGrid() {
+            const grid = document.getElementById('topics-grid');
+            if (!grid) return;
+            const query = (document.getElementById('topic-search-input')?.value || '').trim().toLowerCase();
+            const filtered = DEBATE_TOPICS_100.filter(item => {
+                const matchCat = selectedCategory === '전체' || item.cat === selectedCategory;
+                const matchQuery = !query || item.title.toLowerCase().includes(query) || item.cat.toLowerCase().includes(query);
+                return matchCat && matchQuery;
+            });
+
+            grid.innerHTML = filtered.map(item => `
+                <button type="button" onclick="pickSuggestedTopic('${escapeHtml(item.title)}')" class="text-left p-3 rounded-2xl border border-slate-200 hover:border-indigo-400 hover:bg-indigo-50/50 transition group">
+                    <span class="inline-block px-2 py-0.5 rounded-md bg-slate-100 group-hover:bg-indigo-100 text-[10px] font-bold text-slate-600 group-hover:text-indigo-700 mb-1">${escapeHtml(item.cat)}</span>
+                    <p class="text-xs sm:text-sm font-bold text-slate-800 group-hover:text-indigo-900 leading-snug">${escapeHtml(item.title)}</p>
+                </button>
+            `).join('');
+        }
+
+        window.setTopicCategory = function(cat) {
+            selectedCategory = cat;
+            document.querySelectorAll('.cat-tab').forEach(btn => {
+                if (btn.textContent.trim() === cat) {
+                    btn.className = 'cat-tab px-3 py-1.5 rounded-full text-xs font-bold bg-indigo-600 text-white shrink-0';
+                } else {
+                    btn.className = 'cat-tab px-3 py-1.5 rounded-full text-xs font-bold bg-slate-100 text-slate-600 hover:bg-slate-200 shrink-0';
+                }
+            });
+            renderTopicsGrid();
+        };
+
+        window.filterTopics = function() {
+            renderTopicsGrid();
+        };
+
+        window.pickSuggestedTopic = function(title) {
+            const input = document.getElementById('debate-topic-input');
+            if (input) {
+                input.value = title;
+                input.scrollIntoView({ behavior: 'smooth', block: 'center' });
+                showToast("주제가 선택되었습니다. 입장을 고른 뒤 다음 단계로 이동하세요!", "success");
+            }
+        };
+
+        // ============================================================
+        // 8. 5단계 AI 1:1 토론 및 자동 기록 보관 로직
+        // ============================================================
+        window.selectUserStance = function(stance) {
+            userStance = stance;
+            const proBtn = document.getElementById('stance-pro-btn');
+            const conBtn = document.getElementById('stance-con-btn');
+            if (stance === '찬성') {
+                proBtn.className = 'py-3 px-4 rounded-2xl border-2 border-indigo-600 bg-indigo-50 text-indigo-700 font-extrabold text-sm flex items-center justify-center gap-2 transition';
+                conBtn.className = 'py-3 px-4 rounded-2xl border-2 border-slate-200 bg-white text-slate-600 hover:border-rose-400 font-extrabold text-sm flex items-center justify-center gap-2 transition';
+            } else {
+                conBtn.className = 'py-3 px-4 rounded-2xl border-2 border-rose-600 bg-rose-50 text-rose-700 font-extrabold text-sm flex items-center justify-center gap-2 transition';
+                proBtn.className = 'py-3 px-4 rounded-2xl border-2 border-slate-200 bg-white text-slate-600 hover:border-indigo-400 font-extrabold text-sm flex items-center justify-center gap-2 transition';
+            }
+        };
+
+        function archivePreviousSessionIfNeeded(newTopic) {
+            if (!activeSessionTopic || activeSessionTopic === newTopic) return;
+            const hasContent = soloChatHistory.length > 0 ||
+                (document.getElementById('my-brief-textarea')?.value || '').trim().length > 0;
+            if (hasContent) {
+                saveDebateRecordToHistory(activeSessionTopic, userStance, [...soloChatHistory]);
+                showToast(`이전 토론('${activeSessionTopic}')이 내 토론 기록에 자동 보관되었습니다.`, "info");
+            }
+            soloChatHistory = [];
+            const myBrief = document.getElementById('my-brief-textarea');
+            if (myBrief) myBrief.value = '';
+            const aiBrief = document.getElementById('ai-brief-content');
+            if (aiBrief) aiBrief.textContent = '상단 [AI 입론서 생성/갱신] 버튼을 누르면 AI의 체계적인 입론서가 작성됩니다.';
+            const conclusion = document.getElementById('final-conclusion-content');
+            if (conclusion) conclusion.textContent = '[최종 판정 및 결론 생성] 버튼을 눌러 전체 토론의 종합 평가 리포트를 확인하세요.';
+        }
+
+        window.startDebateFromStep1 = function() {
+            const topic = (document.getElementById('debate-topic-input')?.value || '').trim();
+            if (!topic) {
+                showToast("먼저 토론할 주제를 입력하거나 선택해 주세요.", "error");
+                document.getElementById('debate-topic-input')?.focus();
+                return;
+            }
+            archivePreviousSessionIfNeeded(topic);
+            activeSessionTopic = topic;
+            goToDebateStep(2);
+        };
+
+        window.goToDebateStep = function(step) {
+            const topic = (document.getElementById('debate-topic-input')?.value || '').trim();
+            if (step >= 2 && !topic) {
+                showToast("먼저 1단계에서 토론 주제를 입력해 주세요.", "error");
+                step = 1;
+            }
+            if (topic && activeSessionTopic !== topic) {
+                archivePreviousSessionIfNeeded(topic);
+                activeSessionTopic = topic;
+            }
+
+            currentDebateStep = step;
+            for (let i = 1; i <= 5; i++) {
+                const sec = document.getElementById(`debate-step-${i}`);
+                const btn = document.getElementById(`step-btn-${i}`);
+                if (i === step) {
+                    sec.classList.remove('hidden');
+                    if (i === 2) sec.classList.add('flex');
+                    btn.className = 'step-pill py-2 px-1 rounded-xl text-[11px] sm:text-xs font-bold bg-indigo-600 text-white transition text-center truncate';
+                } else {
+                    sec.classList.add('hidden');
+                    sec.classList.remove('flex');
+                    btn.className = 'step-pill py-2 px-1 rounded-xl text-[11px] sm:text-xs font-bold bg-slate-100 text-slate-600 hover:bg-slate-200 transition text-center truncate';
+                }
+            }
+
+            if (step === 2) {
+                const aiStance = userStance === '찬성' ? '반대' : '찬성';
+                document.getElementById('chat-topic-display').textContent = activeSessionTopic;
+                document.getElementById('chat-user-stance-badge').textContent = `나: ${userStance}`;
+                document.getElementById('chat-ai-stance-badge').textContent = `AI: ${aiStance}`;
+                renderSoloChatMessages();
+            }
+        };
+
+        function renderSoloChatMessages() {
+            const box = document.getElementById('solo-chat-messages');
+            if (!box) return;
+            const aiStance = userStance === '찬성' ? '반대' : '찬성';
+
+            if (soloChatHistory.length === 0) {
+                box.innerHTML = `
+                    <div class="bg-white border border-slate-200 rounded-2xl p-4 text-xs sm:text-sm text-slate-600 shadow-sm">
+                        <p class="font-bold text-indigo-600 mb-1">Agora AI 논객 (${aiStance})</p>
+                        <p>논제 <strong>"${escapeHtml(activeSessionTopic)}"</strong>에 대해 <strong>${escapeHtml(userStance)}</strong> 입장을 선택하셨군요. 첫 번째 주장을 펼쳐주시면 논리적으로 반박해 드리겠습니다!</p>
+                    </div>
+                `;
+                return;
+            }
+
+            box.innerHTML = soloChatHistory.map(msg => {
+                if (msg.role === 'user') {
+                    return `
+                        <div class="flex flex-col items-end">
+                            <span class="text-[11px] font-bold text-indigo-600 mb-1">${escapeHtml(currentUser?.nickname || '나')} (${escapeHtml(userStance)})</span>
+                            <div class="max-w-[85%] px-4 py-3 rounded-2xl rounded-tr-sm bg-indigo-600 text-white text-xs sm:text-sm leading-relaxed shadow-sm whitespace-pre-wrap">${escapeHtml(msg.text)}</div>
+                        </div>
+                    `;
+                } else {
+                    return `
+                        <div class="flex flex-col items-start">
+                            <span class="text-[11px] font-bold text-slate-600 mb-1">Agora AI 논객 (${escapeHtml(aiStance)})</span>
+                            <div class="max-w-[90%] px-4 py-3 rounded-2xl rounded-tl-sm bg-white border border-slate-200 text-slate-800 text-xs sm:text-sm leading-relaxed shadow-sm whitespace-pre-wrap">${escapeHtml(msg.text)}</div>
+                        </div>
+                    `;
+                }
+            }).join('');
+            box.scrollTop = box.scrollHeight;
+        }
+
+        window.handleSoloChatKeydown = function(e) {
+            if (e.isComposing || e.keyCode === 229) return;
+            if (e.key === 'Enter' && !e.shiftKey) {
+                e.preventDefault();
+                sendSoloChatMessage();
+            }
+        };
+
+        window.sendSoloChatMessage = async function() {
+            const input = document.getElementById('solo-chat-input');
+            const text = (input?.value || '').trim();
+            if (!text) return;
+
+            input.value = '';
+            soloChatHistory.push({ role: 'user', text });
+            renderSoloChatMessages();
+
+            const aiStance = userStance === '찬성' ? '반대' : '찬성';
+            const box = document.getElementById('solo-chat-messages');
+            const loadingDiv = document.createElement('div');
+            loadingDiv.id = 'solo-ai-typing';
+            loadingDiv.className = 'text-xs text-indigo-600 font-bold animate-pulse';
+            loadingDiv.textContent = 'Agora AI가 논리적 반박을 구성하고 있습니다...';
+            box.appendChild(loadingDiv);
+            box.scrollTop = box.scrollHeight;
+
+            try {
+                const recentContext = soloChatHistory.slice(-6).map(m => `${m.role === 'user' ? userStance : aiStance}: ${m.text}`).join('\n');
+                const prompt = `당신은 최고 수준의 논리 토론가입니다.
+토론 주제: "${activeSessionTopic}"
+당신의 입장: ${aiStance} (사용자 입장: ${userStance})
+최근 대화:
+${recentContext}
+
+규칙:
+1. 사용자의 주장에 대해 핵심 허점을 짚고 명확한 근거 2가지로 간결하고 설득력 있게 반박하세요.
+2. 불필요한 서론 없이 300자 내외의 한국어로 즉시 답변하세요.`;
+                const reply = await callGeminiDebateAI(prompt);
+                soloChatHistory.push({ role: 'ai', text: reply });
+            } catch (err) {
+                soloChatHistory.push({
+                    role: 'ai',
+                    text: `[${aiStance} 측 반론] 제시하신 주장은 특정 측면에 집중되어 있으나, 실제 시행 시 발생하는 형평성 문제와 사회적 비용을 간과하고 있습니다. 구체적인 보완책이 선행되지 않는 한 ${aiStance} 입장이 타당합니다.`
+                });
+            } finally {
+                document.getElementById('solo-ai-typing')?.remove();
+                renderSoloChatMessages();
+            }
+        };
+
+        window.generateMyBriefDraftWithAI = async function() {
+            const btn = document.getElementById('btn-ai-draft-brief');
+            const area = document.getElementById('my-brief-textarea');
+            if (btn) btn.disabled = true;
+            showToast("대화 내용을 바탕으로 입론서 초안을 정리하고 있습니다...", "info");
+            try {
+                const context = soloChatHistory.map(m => `${m.role === 'user' ? '나' : 'AI'}: ${m.text}`).join('\n') || '아직 대화 기록이 적습니다.';
+                const prompt = `주제: "${activeSessionTopic}"
+입장: ${userStance}
+토론 대화:
+${context}
+
+위 내용을 바탕으로 [1. 핵심 주장 2. 논거 3가지 3. 예상 반론 재반박] 구조의 깔끔한 한국어 입론서 초안을 450자 내외로 작성해 주세요.`;
+                const draft = await callGeminiDebateAI(prompt);
+                area.value = draft;
+                showToast("입론서 초안이 생성되었습니다!", "success");
+            } catch (e) {
+                showToast("초안 생성 중 일시적 오류가 발생했습니다.", "error");
+            } finally {
+                if (btn) btn.disabled = false;
+            }
+        };
+
+        window.generateAiBrief = async function() {
+            const btn = document.getElementById('btn-generate-ai-brief');
+            const box = document.getElementById('ai-brief-content');
+            const aiStance = userStance === '찬성' ? '반대' : '찬성';
+            if (btn) btn.disabled = true;
+            box.textContent = 'AI 논객이 공식 입론서를 작성하고 있습니다...';
+            try {
+                const prompt = `주제: "${activeSessionTopic}"
+당신의 입장: ${aiStance}
+[1. 핵심 테제 2. 주요 근거 3가지 3. 결론] 형식으로 논리 정연한 한국어 공식 입론서를 450자 내외로 작성하세요.`;
+                box.textContent = await callGeminiDebateAI(prompt);
+            } catch (e) {
+                box.textContent = `[${aiStance} 측 공식 입론서]\n1. 핵심 주장: "${activeSessionTopic}"에 대해 신중한 재검토와 ${aiStance} 입장이 필요합니다.\n2. 주요 근거: 첫째, 현실적 실행 비용과 부작용이 큽니다. 둘째, 사회적 합의가 충분하지 않습니다.`;
+            } finally {
+                if (btn) btn.disabled = false;
+            }
+        };
+
+        window.generateFinalConclusion = async function() {
+            const btn = document.getElementById('btn-generate-conclusion');
+            const box = document.getElementById('final-conclusion-content');
+            if (btn) btn.disabled = true;
+            box.textContent = 'AI 심판위원이 양측의 논리를 종합 판정하고 있습니다...';
+            try {
+                const myBrief = document.getElementById('my-brief-textarea')?.value || '';
+                const aiBrief = document.getElementById('ai-brief-content')?.textContent || '';
+                const prompt = `당신은 공정한 토론 심판위원입니다.
+주제: "${activeSessionTopic}"
+사용자(${userStance}) 입론: ${myBrief}
+AI 입론: ${aiBrief}
+
+[1. 양측 핵심 쟁점 요약 2. 논리성 평가 및 피드백 3. 건설적 통합 결론]을 한국어로 500자 내외로 작성하세요.`;
+                box.textContent = await callGeminiDebateAI(prompt);
+            } catch (e) {
+                box.textContent = `[종합 판정 리포트]\n양측 모두 명확한 근거를 제시했습니다. 향후 제도 보완과 사회적 합의를 병행하는 절충안이 가장 바람직한 결론입니다.`;
+            } finally {
+                if (btn) btn.disabled = false;
+            }
+        };
+
+        function saveDebateRecordToHistory(topic, stance, chatArr) {
+            if (!currentUser) return;
+            const key = `agora_history_${currentUser.docId}`;
+            const list = JSON.parse(localStorage.getItem(key) || '[]');
+            list.unshift({
+                id: 'rec_' + Date.now(),
+                topic,
+                stance,
+                myBrief: document.getElementById('my-brief-textarea')?.value || '',
+                aiBrief: document.getElementById('ai-brief-content')?.textContent || '',
+                conclusion: document.getElementById('final-conclusion-content')?.textContent || '',
+                chatCount: chatArr.length,
+                savedAt: new Date().toLocaleString('ko-KR')
+            });
+            localStorage.setItem(key, JSON.stringify(list));
+            cloudKvSet(key, list);
+        }
+
+        window.finishAndArchiveDebate = function() {
+            if (!activeSessionTopic) {
+                showToast("저장할 진행 중인 토론이 없습니다.", "error");
+                return;
+            }
+            saveDebateRecordToHistory(activeSessionTopic, userStance, soloChatHistory);
+            activeSessionTopic = '';
+            soloChatHistory = [];
+            document.getElementById('debate-topic-input').value = '';
+            document.getElementById('my-brief-textarea').value = '';
+            showToast("토론이 종료되어 [내 토론 기록]에 영구 저장되었습니다!", "success");
+            switchMainSection('history');
+        };
+
+        function renderHistoryList() {
+            const container = document.getElementById('history-list-container');
+            const badge = document.getElementById('history-count-badge');
+            if (!container || !currentUser) return;
+            const key = `agora_history_${currentUser.docId}`;
+            const list = JSON.parse(localStorage.getItem(key) || '[]');
+            if (badge) badge.textContent = `총 ${list.length}건`;
+
+            if (list.length === 0) {
+                container.innerHTML = `<div class="p-8 text-center text-xs sm:text-sm text-slate-400 bg-slate-50 rounded-2xl">아직 저장된 토론 기록이 없습니다. AI와 토론을 진행해 보세요!</div>`;
+                return;
+            }
+
+            container.innerHTML = list.map(item => `
+                <div class="p-4 rounded-2xl border border-slate-200 hover:border-indigo-300 bg-slate-50/60 space-y-2">
+                    <div class="flex items-center justify-between gap-2">
+                        <span class="px-2.5 py-0.5 rounded-md text-[11px] font-extrabold ${item.stance === '찬성' ? 'bg-indigo-100 text-indigo-700' : 'bg-rose-100 text-rose-700'}">내 입장: ${escapeHtml(item.stance)}</span>
+                        <span class="text-[11px] text-slate-400">${escapeHtml(item.savedAt)}</span>
+                    </div>
+                    <h4 class="font-extrabold text-sm sm:text-base text-slate-900">${escapeHtml(item.topic)}</h4>
+                    ${item.conclusion ? `<p class="text-xs text-slate-600 line-clamp-3 whitespace-pre-wrap bg-white p-3 rounded-xl border border-slate-100">${escapeHtml(item.conclusion)}</p>` : ''}
+                </div>
+            `).join('');
+        }
+
+        // ============================================================
+        // 9. 음성 받아쓰기 (Web Speech API)
+        // ============================================================
+        let activeRecognition = null;
+        window.toggleSpeechRecognition = function(targetInputId, micBtnId) {
+            const SpeechRecognition = window.SpeechRecognition || window.webkitSpeechRecognition;
+            if (!SpeechRecognition) {
+                showToast("이 브라우저는 음성 인식을 지원하지 않습니다.", "error");
+                return;
+            }
+            const btn = document.getElementById(micBtnId);
+            if (activeRecognition) {
+                activeRecognition.stop();
+                activeRecognition = null;
+                btn?.classList.remove('recording-pulse', 'bg-rose-600', 'text-white');
+                return;
+            }
+            const rec = new SpeechRecognition();
+            rec.lang = 'ko-KR';
+            rec.interimResults = false;
+            rec.onstart = () => {
+                activeRecognition = rec;
+                btn?.classList.add('recording-pulse', 'bg-rose-600', 'text-white');
+                showToast("말씀해 주세요. 음성을 텍스트로 변환합니다.", "info");
+            };
+            rec.onresult = (ev) => {
+                const transcript = ev.results[0][0].transcript;
+                const input = document.getElementById(targetInputId);
+                if (input) input.value = (input.value ? input.value + ' ' : '') + transcript;
+            };
+            rec.onend = () => {
+                activeRecognition = null;
+                btn?.classList.remove('recording-pulse', 'bg-rose-600', 'text-white');
+            };
+            rec.start();
+        };
+
+        // ============================================================
+        // 10. 실시간 다자간 토론방 (최대 10명, 6자리 번호, WebRTC P2P + 글로벌 스냅샷)
+        // ============================================================
+        let activeLiveRoomId = null;
+        let activeLiveRoomData = null;
+        let activeLiveParticipantsList = [];
+        let activeLiveMessagesList = [];
+        let myLiveStance = '찬성';
+        let isLiveRoomHost = false;
+        let livePeerInstance = null;
+        let liveHostConnection = null;
+        let liveClientConnections = [];
+        let liveSyncInterval = null;
+
+        const PEER_CONFIG = {
+            config: {
+                iceServers: [
+                    { urls: 'stun:stun.l.google.com:19302' },
+                    { urls: 'stun:stun1.l.google.com:19302' }
+                ]
+            }
+        };
+
+        function cleanupLivePeerConnections() {
+            if (liveSyncInterval) {
+                clearInterval(liveSyncInterval);
+                liveSyncInterval = null;
+            }
+            try { liveHostConnection?.close(); } catch (e) {}
+            liveClientConnections.forEach(c => { try { c.close(); } catch (e) {} });
+            liveClientConnections = [];
+            try { livePeerInstance?.destroy(); } catch (e) {}
+            livePeerInstance = null;
+            liveHostConnection = null;
+            isLiveRoomHost = false;
+        }
+
+        async function loadGlobalRoomSnapshot(roomCode) {
+            return await cloudKvGet(`agora_room_snap_${roomCode}`);
+        }
+
+        async function saveGlobalRoomSnapshot(roomCode) {
+            if (!activeLiveRoomData) return;
+            const existing = await loadGlobalRoomSnapshot(roomCode);
+            const mergedMsgMap = new Map();
+            (existing?.messages || []).forEach(m => mergedMsgMap.set(m.id, m));
+            activeLiveMessagesList.forEach(m => mergedMsgMap.set(m.id, m));
+            const mergedMessages = Array.from(mergedMsgMap.values()).sort((a, b) => a.createdAt.localeCompare(b.createdAt));
+
+            const mergedPartMap = new Map();
+            (existing?.participants || []).forEach(p => mergedPartMap.set(p.docId, p));
+            activeLiveParticipantsList.forEach(p => mergedPartMap.set(p.docId, p));
+            const mergedParticipants = Array.from(mergedPartMap.values()).slice(0, 10);
+
+            activeLiveMessagesList = mergedMessages;
+            activeLiveParticipantsList = mergedParticipants;
+
+            await cloudKvSet(`agora_room_snap_${roomCode}`, {
+                room: activeLiveRoomData,
+                participants: mergedParticipants,
+                messages: mergedMessages,
+                updatedAt: Date.now()
+            });
+        }
+
+        function broadcastFromHost(payload) {
+            liveClientConnections.forEach(conn => {
+                if (conn && conn.open) {
+                    try { conn.send(payload); } catch (e) {}
+                }
+            });
+        }
+
+        function setupHostPeer(roomCode) {
+            cleanupLivePeerConnections();
+            isLiveRoomHost = true;
+            if (!window.Peer) return;
+            try {
+                const peer = new Peer(`agora26-host-${roomCode}`, PEER_CONFIG);
+                livePeerInstance = peer;
+                peer.on('connection', (conn) => {
+                    liveClientConnections.push(conn);
+                    conn.on('data', (data) => {
+                        if (!data || !data.type) return;
+                        if (data.type === 'join_request') {
+                            if (activeLiveParticipantsList.length >= 10 && !activeLiveParticipantsList.some(p => p.docId === data.participant.docId)) {
+                                conn.send({ type: 'room_full' });
+                                return;
+                            }
+                            upsertLiveParticipant(data.participant);
+                            if (data.sysMsg) appendLiveMessageUnique(data.sysMsg);
+                            const statePacket = {
+                                type: 'sync_state',
+                                room: activeLiveRoomData,
+                                participants: activeLiveParticipantsList,
+                                messages: activeLiveMessagesList
+                            };
+                            conn.send(statePacket);
+                            broadcastFromHost(statePacket);
+                            updateLiveRoomHeaderUI();
+                            renderLiveChatMessages();
+                            saveGlobalRoomSnapshot(roomCode);
+                        } else if (data.type === 'chat_msg') {
+                            appendLiveMessageUnique(data.message);
+                            broadcastFromHost({ type: 'chat_msg', message: data.message });
+                            renderLiveChatMessages();
+                            saveGlobalRoomSnapshot(roomCode);
+                        } else if (data.type === 'stance_change') {
+                            upsertLiveParticipant(data.participant);
+                            if (data.sysMsg) appendLiveMessageUnique(data.sysMsg);
+                            const statePacket = {
+                                type: 'sync_state',
+                                room: activeLiveRoomData,
+                                participants: activeLiveParticipantsList,
+                                messages: activeLiveMessagesList
+                            };
+                            broadcastFromHost(statePacket);
+                            updateLiveRoomHeaderUI();
+                            renderLiveChatMessages();
+                            saveGlobalRoomSnapshot(roomCode);
+                        }
+                    });
+                    conn.on('close', () => {
+                        liveClientConnections = liveClientConnections.filter(c => c !== conn);
+                    });
+                });
+            } catch (e) {}
+        }
+
+        function connectToLiveRoomHostPeer(roomCode, myParticipantObj, sysMsg) {
+            return new Promise((resolve) => {
+                if (!window.Peer) {
+                    resolve(null);
+                    return;
+                }
+                let settled = false;
+                const timer = setTimeout(() => {
+                    if (!settled) {
+                        settled = true;
+                        resolve(null);
+                    }
+                }, 3500);
+
+                try {
+                    const peer = new Peer(PEER_CONFIG);
+                    livePeerInstance = peer;
+                    peer.on('open', () => {
+                        const conn = peer.connect(`agora26-host-${roomCode}`, { reliable: true });
+                        liveHostConnection = conn;
+                        conn.on('open', () => {
+                            conn.send({
+                                type: 'join_request',
+                                participant: myParticipantObj,
+                                sysMsg: sysMsg
+                            });
+                        });
+                        conn.on('data', (data) => {
+                            if (!data || !data.type) return;
+                            if (data.type === 'room_full') {
+                                if (!settled) {
+                                    settled = true;
+                                    clearTimeout(timer);
+                                    resolve({ full: true });
+                                }
+                            } else if (data.type === 'sync_state') {
+                                activeLiveRoomData = data.room || activeLiveRoomData;
+                                activeLiveParticipantsList = data.participants || activeLiveParticipantsList;
+                                activeLiveMessagesList = data.messages || activeLiveMessagesList;
+                                updateLiveRoomHeaderUI();
+                                renderLiveChatMessages();
+                                if (!settled) {
+                                    settled = true;
+                                    clearTimeout(timer);
+                                    resolve({ room: data.room });
+                                }
+                            } else if (data.type === 'chat_msg') {
+                                appendLiveMessageUnique(data.message);
+                                renderLiveChatMessages();
+                            }
+                        });
+                    });
+                    peer.on('error', () => {
+                        if (!settled) {
+                            settled = true;
+                            clearTimeout(timer);
+                            resolve(null);
+                        }
+                    });
+                } catch (e) {
+                    if (!settled) {
+                        settled = true;
+                        clearTimeout(timer);
+                        resolve(null);
+                    }
+                }
+            });
+        }
+
+        function upsertLiveParticipant(p) {
+            if (!p || !p.docId) return;
+            const idx = activeLiveParticipantsList.findIndex(x => x.docId === p.docId);
+            if (idx >= 0) {
+                activeLiveParticipantsList[idx] = p;
+            } else if (activeLiveParticipantsList.length < 10) {
+                activeLiveParticipantsList.push(p);
+            }
+        }
+
+        function appendLiveMessageUnique(msg) {
+            if (!msg || !msg.id) return;
+            if (!activeLiveMessagesList.some(m => m.id === msg.id)) {
+                activeLiveMessagesList.push(msg);
+                activeLiveMessagesList.sort((a, b) => a.createdAt.localeCompare(b.createdAt));
+            }
+        }
+
+        window.createLiveRoom = async function() {
+            if (!currentUser) {
+                showToast("먼저 로그인을 완료해 주세요.", "error");
+                return;
+            }
+            const topic = (document.getElementById('live-create-topic')?.value || '').trim();
+            if (!topic) {
+                showToast("개설할 토론방의 주제를 입력해 주세요.", "error");
+                document.getElementById('live-create-topic')?.focus();
+                return;
+            }
+
+            const btn = document.getElementById('btn-create-live-room');
+            if (btn) btn.disabled = true;
+
+            try {
+                const roomCode = String(Math.floor(100000 + Math.random() * 900000));
+                const roomId = `room_${roomCode}`;
+                myLiveStance = '찬성';
+
+                activeLiveRoomId = roomId;
+                activeLiveRoomData = {
+                    roomId,
+                    roomCode,
+                    topic,
+                    hostId: currentUser.docId,
+                    hostNickname: currentUser.nickname,
+                    createdAt: new Date().toISOString()
+                };
+                activeLiveParticipantsList = [{
+                    docId: currentUser.docId,
+                    nickname: currentUser.nickname,
+                    stance: myLiveStance,
+                    joinedAt: new Date().toISOString()
+                }];
+                activeLiveMessagesList = [{
+                    id: 'sys_open_' + Date.now(),
+                    roomId,
+                    senderId: 'system',
+                    senderNickname: '시스템',
+                    stance: '안내',
+                    text: `${currentUser.nickname}님이 토론방을 개설했습니다. 방 번호 [${roomCode}]를 공유하면 최대 10명까지 입장할 수 있습니다!`,
+                    createdAt: new Date().toISOString()
+                }];
+
+                setupHostPeer(roomCode);
+                await saveGlobalRoomSnapshot(roomCode);
+                startLiveSnapshotPolling(roomCode);
+                openLiveRoomScreen();
+                showToast(`토론방이 개설되었습니다! 방 번호: ${roomCode}`, "success");
+            } finally {
+                if (btn) btn.disabled = false;
+            }
+        };
+
+        window.joinLiveRoomByCode = async function() {
+            const inputEl = document.getElementById('live-join-code-input');
+            const btnEl = document.getElementById('btn-join-live-code');
+            const code = (inputEl?.value || '').replace(/\D/g, '').trim();
+            if (!/^\d{6}$/.test(code)) {
+                showToast("6자리 숫자 방 번호를 정확히 입력해 주세요.", "error");
+                inputEl?.focus();
+                return;
+            }
+            if (btnEl) {
+                btnEl.disabled = true;
+                btnEl.innerHTML = `<span class="animate-spin inline-block w-3.5 h-3.5 border-2 border-white border-t-transparent rounded-full"></span> 입장 중...`;
+            }
+            try {
+                await window.joinLiveRoom(`room_${code}`);
+            } finally {
+                if (btnEl) {
+                    btnEl.disabled = false;
+                    btnEl.innerHTML = `<i data-lucide="log-in" class="w-3.5 h-3.5"></i> 바로 입장`;
+                    if (window.lucide) lucide.createIcons();
+                }
+            }
+        };
+
+        window.joinLiveRoom = async function(roomId) {
+            if (!currentUser) {
+                showToast("먼저 로그인을 완료해 주세요.", "error");
+                return false;
+            }
+            const roomCode = String(roomId || '').replace('room_', '').replace(/\D/g, '').slice(0, 6);
+            if (!/^\d{6}$/.test(roomCode)) {
+                showToast("올바른 6자리 방 번호를 입력해 주세요.", "error");
+                return false;
+            }
+            roomId = `room_${roomCode}`;
+            myLiveStance = '찬성';
+
+            const myParticipantObj = {
+                docId: currentUser.docId,
+                nickname: currentUser.nickname,
+                stance: myLiveStance,
+                joinedAt: new Date().toISOString()
+            };
+            const sysMsg = {
+                id: 'sys_join_' + currentUser.docId + '_' + Date.now(),
+                roomId,
+                senderId: 'system',
+                senderNickname: '시스템',
+                stance: '안내',
+                text: `${currentUser.nickname}님이 (${myLiveStance}) 입장으로 토론방에 참가했습니다.`,
+                createdAt: new Date().toISOString()
+            };
+
+            const p2pResult = await connectToLiveRoomHostPeer(roomCode, myParticipantObj, sysMsg);
+            if (p2pResult && p2pResult.full) {
+                cleanupLivePeerConnections();
+                showToast("이 토론방은 최대 정원(10명)이 모두 찼습니다.", "error");
+                return false;
+            }
+
+            let roomData = p2pResult?.room || null;
+            const kvSnapshot = await loadGlobalRoomSnapshot(roomCode);
+            if (!roomData && kvSnapshot && kvSnapshot.room) {
+                roomData = kvSnapshot.room;
+            }
+
+            if (!roomData) {
+                roomData = {
+                    roomId,
+                    roomCode,
+                    topic: `실시간 다자간 토론방 #${roomCode}`,
+                    hostId: currentUser.docId,
+                    hostNickname: currentUser.nickname,
+                    createdAt: new Date().toISOString()
+                };
+            }
+
+            activeLiveRoomId = roomId;
+            activeLiveRoomData = roomData;
+
+            if (kvSnapshot) {
+                (kvSnapshot.participants || []).forEach(p => upsertLiveParticipant(p));
+                (kvSnapshot.messages || []).forEach(m => appendLiveMessageUnique(m));
+            }
+            upsertLiveParticipant(myParticipantObj);
+            appendLiveMessageUnique(sysMsg);
+
+            await saveGlobalRoomSnapshot(roomCode);
+            startLiveSnapshotPolling(roomCode);
+            openLiveRoomScreen();
+            showToast(`방 번호 [${roomCode}] 토론방에 입장했습니다!`, "success");
+            return true;
+        };
+
+        function startLiveSnapshotPolling(roomCode) {
+            if (liveSyncInterval) clearInterval(liveSyncInterval);
+            liveSyncInterval = setInterval(async () => {
+                if (!activeLiveRoomId) return;
+                const snap = await loadGlobalRoomSnapshot(roomCode);
+                if (!snap) return;
+                let changed = false;
+                if (snap.room && snap.room.topic && activeLiveRoomData?.topic !== snap.room.topic) {
+                    activeLiveRoomData = snap.room;
+                    changed = true;
+                }
+                (snap.participants || []).forEach(p => {
+                    const prev = activeLiveParticipantsList.find(x => x.docId === p.docId);
+                    if (!prev || prev.stance !== p.stance) {
+                        upsertLiveParticipant(p);
+                        changed = true;
+                    }
+                });
+                (snap.messages || []).forEach(m => {
+                    if (!activeLiveMessagesList.some(x => x.id === m.id)) {
+                        appendLiveMessageUnique(m);
+                        changed = true;
+                    }
+                });
+                if (changed) {
+                    updateLiveRoomHeaderUI();
+                    renderLiveChatMessages();
+                }
+            }, 1500);
+        }
+
+        function openLiveRoomScreen() {
+            document.getElementById('live-lobby-view').classList.add('hidden');
+            const roomView = document.getElementById('live-room-view');
+            roomView.classList.remove('hidden');
+            roomView.classList.add('flex');
+            updateLiveRoomHeaderUI();
+            renderLiveChatMessages();
+            if (window.lucide) lucide.createIcons();
+        }
+
+        function updateLiveRoomHeaderUI() {
+            if (!activeLiveRoomData) return;
+            document.getElementById('active-live-room-code').textContent = activeLiveRoomData.roomCode;
+            document.getElementById('active-live-room-topic').textContent = activeLiveRoomData.topic;
+            document.getElementById('live-participant-count-badge').textContent = `${activeLiveParticipantsList.length} / 10명`;
+
+            const bar = document.getElementById('live-participants-bar');
+            if (bar) {
+                bar.innerHTML = activeLiveParticipantsList.map(p => {
+                    const color = p.stance === '찬성' ? 'bg-indigo-100 text-indigo-700' : (p.stance === '반대' ? 'bg-rose-100 text-rose-700' : 'bg-slate-200 text-slate-700');
+                    return `<span class="px-2 py-0.5 rounded-full font-bold whitespace-nowrap ${color}">${escapeHtml(p.nickname)} (${escapeHtml(p.stance)})</span>`;
+                }).join('');
+            }
+        }
+
+        window.copyActiveRoomCode = function() {
+            const code = activeLiveRoomData?.roomCode;
+            if (!code) return;
+            const temp = document.createElement('textarea');
+            temp.value = code;
+            document.body.appendChild(temp);
+            temp.select();
+            document.execCommand('copy');
+            document.body.removeChild(temp);
+            showToast(`방 번호 [${code}]가 클립보드에 복사되었습니다!`, "success");
+        };
+
+        window.changeLiveMyStance = async function(newStance) {
+            if (!currentUser || !activeLiveRoomData) return;
+            myLiveStance = newStance;
+            ['찬성', '반대', '중립'].forEach(st => {
+                const id = st === '찬성' ? 'live-stance-pro' : (st === '반대' ? 'live-stance-con' : 'live-stance-neu');
+                const btn = document.getElementById(id);
+                if (!btn) return;
+                if (st === newStance) {
+                    btn.className = 'px-2.5 py-1 rounded-lg text-[11px] font-extrabold bg-indigo-600 text-white';
+                } else {
+                    btn.className = 'px-2.5 py-1 rounded-lg text-[11px] font-extrabold bg-white text-slate-600 border border-slate-300';
+                }
+            });
+
+            const updatedPart = {
+                docId: currentUser.docId,
+                nickname: currentUser.nickname,
+                stance: newStance,
+                joinedAt: new Date().toISOString()
+            };
+            const sysMsg = {
+                id: 'sys_st_' + currentUser.docId + '_' + Date.now(),
+                roomId: activeLiveRoomId,
+                senderId: 'system',
+                senderNickname: '시스템',
+                stance: '안내',
+                text: `${currentUser.nickname}님이 입장을 (${newStance})으로 변경했습니다.`,
+                createdAt: new Date().toISOString()
+            };
+
+            upsertLiveParticipant(updatedPart);
+            appendLiveMessageUnique(sysMsg);
+            updateLiveRoomHeaderUI();
+            renderLiveChatMessages();
+
+            if (isLiveRoomHost) {
+                broadcastFromHost({
+                    type: 'sync_state',
+                    room: activeLiveRoomData,
+                    participants: activeLiveParticipantsList,
+                    messages: activeLiveMessagesList
+                });
+            } else if (liveHostConnection && liveHostConnection.open) {
+                liveHostConnection.send({ type: 'stance_change', participant: updatedPart, sysMsg });
+            }
+            await saveGlobalRoomSnapshot(activeLiveRoomData.roomCode);
+        };
+
+        window.toggleLiveEmojiPicker = function() {
+            document.getElementById('live-emoji-picker')?.classList.toggle('hidden');
+        };
+
+        window.insertLiveEmoji = function(emoji) {
+            const input = document.getElementById('live-chat-input');
+            if (input) {
+                input.value += emoji;
+                input.focus();
+            }
+        };
+
+        window.handleLiveChatKeydown = function(e) {
+            if (e.isComposing || e.keyCode === 229) return;
+            if (e.key === 'Enter') {
+                e.preventDefault();
+                sendLiveRoomMessage();
+            }
+        };
+
+        window.sendLiveRoomMessage = async function() {
+            if (!currentUser || !activeLiveRoomData) return;
+            const input = document.getElementById('live-chat-input');
+            const text = (input?.value || '').trim();
+            if (!text) return;
+
+            input.value = '';
+            document.getElementById('live-emoji-picker')?.classList.add('hidden');
+
+            const msgObj = {
+                id: 'msg_' + currentUser.docId + '_' + Date.now() + '_' + Math.random().toString(36).slice(2, 6),
+                roomId: activeLiveRoomId,
+                senderId: currentUser.docId,
+                senderNickname: currentUser.nickname,
+                stance: myLiveStance,
+                text: text,
+                createdAt: new Date().toISOString()
+            };
+
+            // 낙관적 UI 즉시 반영
+            appendLiveMessageUnique(msgObj);
+            renderLiveChatMessages();
+
+            if (isLiveRoomHost) {
+                broadcastFromHost({ type: 'chat_msg', message: msgObj });
+            } else if (liveHostConnection && liveHostConnection.open) {
+                liveHostConnection.send({ type: 'chat_msg', message: msgObj });
+            }
+            await saveGlobalRoomSnapshot(activeLiveRoomData.roomCode);
+        };
+
+        function renderLiveChatMessages() {
+            const box = document.getElementById('live-chat-messages');
+            if (!box) return;
+            box.innerHTML = activeLiveMessagesList.map(msg => {
+                if (msg.senderId === 'system') {
+                    return `
+                        <div class="text-center my-1">
+                            <span class="inline-block px-3 py-1 rounded-full bg-slate-200/80 text-slate-600 text-[11px] font-semibold">${escapeHtml(msg.text)}</span>
+                        </div>
+                    `;
+                }
+                if (msg.senderId === 'ai_moderator') {
+                    return `
+                        <div class="bg-gradient-to-r from-indigo-50 to-violet-50 border border-indigo-200 rounded-2xl p-3.5 text-xs sm:text-sm text-slate-800 shadow-sm whitespace-pre-wrap">
+                            <div class="font-extrabold text-indigo-700 mb-1 flex items-center gap-1">🤖 AI 중재위원 중간 정리</div>
+                            ${escapeHtml(msg.text)}
+                        </div>
+                    `;
+                }
+                const isMine = currentUser && msg.senderId === currentUser.docId;
+                const badgeColor = msg.stance === '찬성' ? 'text-indigo-600' : (msg.stance === '반대' ? 'text-rose-600' : 'text-slate-600');
+                if (isMine) {
+                    return `
+                        <div class="flex flex-col items-end">
+                            <span class="text-[11px] font-bold ${badgeColor} mb-0.5">${escapeHtml(msg.senderNickname)} (${escapeHtml(msg.stance)})</span>
+                            <div class="max-w-[82%] px-3.5 py-2.5 rounded-2xl rounded-tr-sm bg-indigo-600 text-white text-xs sm:text-sm shadow-sm whitespace-pre-wrap">${escapeHtml(msg.text)}</div>
+                        </div>
+                    `;
+                } else {
+                    return `
+                        <div class="flex flex-col items-start">
+                            <span class="text-[11px] font-bold ${badgeColor} mb-0.5">${escapeHtml(msg.senderNickname)} (${escapeHtml(msg.stance)})</span>
+                            <div class="max-w-[82%] px-3.5 py-2.5 rounded-2xl rounded-tl-sm bg-white border border-slate-200 text-slate-800 text-xs sm:text-sm shadow-sm whitespace-pre-wrap">${escapeHtml(msg.text)}</div>
+                        </div>
+                    `;
+                }
+            }).join('');
+            box.scrollTop = box.scrollHeight;
+        }
+
+        window.requestLiveAiModeratorSummary = async function() {
+            if (!activeLiveRoomData) return;
+            const btn = document.getElementById('btn-live-ai-summary');
+            if (btn) btn.disabled = true;
+            showToast("AI 중재위원이 현재까지의 다자간 발언을 요약하고 있습니다...", "info");
+            try {
+                const recent = activeLiveMessagesList.filter(m => m.senderId !== 'system').slice(-12)
+                    .map(m => `${m.senderNickname}(${m.stance}): ${m.text}`).join('\n');
+                const prompt = `실시간 다자간 토론방 주제: "${activeLiveRoomData.topic}"
+최근 참여자 발언:
+${recent || '아직 발언이 많지 않습니다.'}
+
+중립적인 AI 사회자로서 현재까지의 찬반 핵심 논점을 3줄로 깔끔하게 요약하고 다음 질문을 던져주세요.`;
+                const summary = await callGeminiDebateAI(prompt);
+                const aiMsg = {
+                    id: 'ai_mod_' + Date.now(),
+                    roomId: activeLiveRoomId,
+                    senderId: 'ai_moderator',
+                    senderNickname: 'AI 중재위원',
+                    stance: '중재',
+                    text: summary,
+                    createdAt: new Date().toISOString()
+                };
+                appendLiveMessageUnique(aiMsg);
+                renderLiveChatMessages();
+                if (isLiveRoomHost) broadcastFromHost({ type: 'chat_msg', message: aiMsg });
+                await saveGlobalRoomSnapshot(activeLiveRoomData.roomCode);
+            } catch (e) {
+                showToast("AI 요약 요청 중 오류가 발생했습니다.", "error");
+            } finally {
+                if (btn) btn.disabled = false;
+            }
+        };
+
+        window.leaveLiveRoom = function() {
+            cleanupLivePeerConnections();
+            activeLiveRoomId = null;
+            activeLiveRoomData = null;
+            activeLiveParticipantsList = [];
+            activeLiveMessagesList = [];
+            document.getElementById('live-room-view').classList.add('hidden');
+            document.getElementById('live-room-view').classList.remove('flex');
+            document.getElementById('live-lobby-view').classList.remove('hidden');
+            showToast("실시간 토론방에서 퇴장했습니다.", "info");
+        };
+
+        // ============================================================
+        // 11. 페이지 로드 시 자동 세션 복원
+        // ============================================================
+        window.addEventListener('DOMContentLoaded', () => {
+            if (window.lucide) lucide.createIcons();
+            const savedSession = localStorage.getItem('agora_active_session');
+            if (savedSession) {
+                try {
+                    const parsed = JSON.parse(savedSession);
+                    if (parsed && parsed.docId) {
+                        enterMainApp(parsed);
+                    }
+                } catch (e) {}
+            }
+        });
+    </script>
+</body>
+</html>
